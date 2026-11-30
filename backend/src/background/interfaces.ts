@@ -345,6 +345,8 @@ export interface ApplicationSettings {
 	ingestMediaRoot?: string
 	/** Overrides PREVIEW_BASE_URL env when set. */
 	previewBaseUrl?: string
+	/** Overrides GFX_EDITOR_URL env when set — demo-assets graphics editor embedded in GFX preview. */
+	gfxEditorBaseUrl?: string
 	/**
 	 * Template rundown id used for the daily scheduled clone.
 	 * Must reference an existing rundown with `isTemplate === true`.

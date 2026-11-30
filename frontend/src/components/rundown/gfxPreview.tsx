@@ -8,7 +8,7 @@ import {
 	joinPreviewPath,
 	type GfxTemplateResolution
 } from '~/lib/gfxPreview'
-import { fetchPreviewBaseUrl } from '~/lib/mediaApi'
+import { fetchGfxEditorBaseUrl, fetchPreviewBaseUrl } from '~/lib/mediaApi'
 import type { Piece, TypeManifest } from '~backend/background/interfaces'
 import { resolveSourceEnabled, trimSourceText } from '~/util/sourcePayload'
 
@@ -76,6 +76,8 @@ export function GfxPreview({
 	payload: Record<string, unknown>
 }) {
 	const [previewBaseUrl, setPreviewBaseUrl] = useState<string | null>(null)
+	const [editorBaseUrl, setEditorBaseUrl] = useState<string | null>(null)
+	const [mode, setMode] = useState<'preview' | 'editor'>('preview')
 	const [resolution, setResolution] = useState<GfxTemplateResolution | null | undefined>(undefined)
 	const [error, setError] = useState<string | null>(null)
 	const [frameFailed, setFrameFailed] = useState(false)
@@ -101,6 +103,13 @@ export function GfxPreview({
 					setError((e as Error).message)
 				}
 			})
+		fetchGfxEditorBaseUrl()
+			.then((url) => {
+				if (!cancelled) {
+					setEditorBaseUrl(url)
+				}
+			})
+			.catch(() => undefined)
 		return () => {
 			cancelled = true
 		}
@@ -145,6 +154,16 @@ export function GfxPreview({
 		resolution?.mode === 'caspar' && previewBaseUrl && isSameOriginPreviewBase(previewBaseUrl)
 	)
 
+	// The demo-assets graphics editor deep-links a template + JSON payload via query params.
+	const editorUrl = useMemo(() => {
+		if (!editorBaseUrl || !template) {
+			return null
+		}
+		const params = new URLSearchParams({ template })
+		params.set('data', JSON.stringify(previewPayload))
+		return `${editorBaseUrl}/?${params.toString()}`
+	}, [editorBaseUrl, template, previewPayload])
+
 	const postPreviewData = useCallback(() => {
 		if (!usesCasparBridge || !bridgeReady) {
 			return
@@ -186,22 +205,45 @@ export function GfxPreview({
 		return null
 	}
 
+	const isEditor = mode === 'editor' && Boolean(editorUrl)
+	const frameUrl = isEditor ? editorUrl : previewUrl
+
 	return (
 		<div className="gfx-preview mb-3">
-			<h3 className="mb-2">GFX Preview</h3>
+			<div className="d-flex align-items-center justify-content-between mb-2">
+				<h3 className="mb-0">GFX Preview</h3>
+				{editorUrl ? (
+					<div className="btn-group btn-group-sm" role="group" aria-label="GFX preview mode">
+						<button
+							type="button"
+							className={`btn btn-outline-secondary${!isEditor ? ' active' : ''}`}
+							onClick={() => setMode('preview')}
+						>
+							Preview
+						</button>
+						<button
+							type="button"
+							className={`btn btn-outline-secondary${isEditor ? ' active' : ''}`}
+							onClick={() => setMode('editor')}
+						>
+							Editor
+						</button>
+					</div>
+				) : null}
+			</div>
 			{error && <div className="text-warning small mb-2">Preview unavailable: {error}</div>}
-			{frameFailed && previewUrl ? (
+			{frameFailed && frameUrl ? (
 				<div className="text-warning small mb-2">
-					Could not load preview at <code>{previewUrl}</code>
+					Could not load preview at <code>{frameUrl}</code>
 				</div>
 			) : null}
-			{previewUrl ? (
-				<div className="gfx-preview-frame">
+			{frameUrl ? (
+				<div className={`gfx-preview-frame${isEditor ? ' gfx-preview-frame--editor' : ''}`}>
 					<iframe
 						ref={iframeRef}
-						key={previewUrl}
-						title={`GFX preview for ${piece.name}`}
-						src={previewUrl}
+						key={frameUrl}
+						title={isEditor ? `GFX editor for ${piece.name}` : `GFX preview for ${piece.name}`}
+						src={frameUrl}
 						onError={() => setFrameFailed(true)}
 						style={{
 							position: 'absolute',

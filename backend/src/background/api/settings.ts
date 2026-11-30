@@ -11,7 +11,7 @@ import { defaultRundownManifest, loadTypeManifestsFromAssets, TYPE_MANIFESTS } f
 import { mutations as typeManifestMutations } from './typeManifests'
 import { mutations as rundownMutations } from './rundowns'
 import { Server, Socket } from 'socket.io'
-import { isValidPreviewBaseUrl, normalizeBaseUrl } from '../settingsResolver'
+import { isValidHttpUrl, isValidPreviewBaseUrl, normalizeBaseUrl } from '../settingsResolver'
 import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
 	isValidDailyCloneTime,
@@ -226,6 +226,16 @@ export const mutations = {
 			update.previewBaseUrl = normalizedUrl
 		}
 
+		if (update.gfxEditorBaseUrl !== undefined && update.gfxEditorBaseUrl !== '') {
+			const normalizedUrl = normalizeBaseUrl(update.gfxEditorBaseUrl)
+			if (!isValidHttpUrl(normalizedUrl)) {
+				return {
+					error: new Error('GFX editor URL must be a valid http(s) URL')
+				}
+			}
+			update.gfxEditorBaseUrl = normalizedUrl
+		}
+
 		const previousTimezone =
 			existing?.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
 		const nextTimezone = normalized.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
@@ -246,6 +256,7 @@ export const mutations = {
 				'dailyCloneTime',
 				'dailyCloneTimezone',
 				'previewBaseUrl',
+				'gfxEditorBaseUrl',
 				'ingestMediaRoot',
 				'imeteoApiKey',
 				'imeteoForecastDay'

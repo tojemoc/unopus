@@ -1,6 +1,6 @@
 import type { Application, Request, Response } from 'express'
 import { getUserFromSession, parseSessionCookie } from '../background/auth/authStore'
-import { getIngestMediaRoot, getPreviewBaseUrl } from '../background/media'
+import { getGfxEditorBaseUrl, getIngestMediaRoot, getPreviewBaseUrl } from '../background/media'
 
 /**
  * Retrieves the session user from the request's cookie.
@@ -26,6 +26,7 @@ export function registerConfigRoutes(app: Application): void {
 
 		res.json({
 			previewBaseUrl: getPreviewBaseUrl(),
+			gfxEditorBaseUrl: getGfxEditorBaseUrl(),
 			ingestMediaRoot: getIngestMediaRoot()
 		})
 	})

@@ -50,9 +50,11 @@ export async function ensureRundownMediaFolder(
 }
 
 let previewBaseUrlCache: string | null = null
+let gfxEditorBaseUrlCache: string | null = null
 
 export function clearPreviewBaseUrlCache(): void {
 	previewBaseUrlCache = null
+	gfxEditorBaseUrlCache = null
 }
 
 export async function fetchPreviewBaseUrl(): Promise<string> {
@@ -62,6 +64,15 @@ export async function fetchPreviewBaseUrl(): Promise<string> {
 	const data = await request<{ previewBaseUrl: string }>('/api/config')
 	previewBaseUrlCache = data.previewBaseUrl.replace(/\/$/, '')
 	return previewBaseUrlCache
+}
+
+export async function fetchGfxEditorBaseUrl(): Promise<string> {
+	if (gfxEditorBaseUrlCache) {
+		return gfxEditorBaseUrlCache
+	}
+	const data = await request<{ gfxEditorBaseUrl: string }>('/api/config')
+	gfxEditorBaseUrlCache = (data.gfxEditorBaseUrl ?? '').replace(/\/$/, '')
+	return gfxEditorBaseUrlCache
 }
 
 export async function fetchAppConfig(): Promise<{

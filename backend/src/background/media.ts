@@ -4,7 +4,12 @@ import fs from 'node:fs/promises'
 import path from 'path'
 import process from 'node:process'
 import type { MediaFileEntry } from './interfaces'
-import { isValidPreviewBaseUrl, normalizeBaseUrl, readApplicationSettingsSync } from './settingsResolver'
+import {
+	isValidHttpUrl,
+	isValidPreviewBaseUrl,
+	normalizeBaseUrl,
+	readApplicationSettingsSync
+} from './settingsResolver'
 
 const DEFAULT_INGEST_MEDIA_ROOT = '../ingest'
 const DEFAULT_SUBDIR = 'clips'
@@ -43,6 +48,25 @@ export function getPreviewBaseUrl(): string {
 		}
 	}
 	return DEFAULT_PREVIEW_BASE_URL
+}
+
+const DEFAULT_GFX_EDITOR_BASE_URL = 'http://localhost:8080/preview'
+
+/**
+ * Base URL of the demo-assets graphics editor app (`npm run preview`, scripts/preview.mjs).
+ * Embedded in the GFX preview panel's Editor tab; deep-links a template + JSON payload.
+ * Settings `gfxEditorBaseUrl` overrides `GFX_EDITOR_URL` env.
+ */
+export function getGfxEditorBaseUrl(): string {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.gfxEditorBaseUrl?.trim() || process.env.GFX_EDITOR_URL?.trim()
+	if (configured) {
+		const normalized = normalizeBaseUrl(configured)
+		if (normalized && isValidHttpUrl(normalized)) {
+			return normalized
+		}
+	}
+	return DEFAULT_GFX_EDITOR_BASE_URL
 }
 
 /** Bundled stub templates shipped with the app (demo-assets/ copied into frontend/dist on build). */

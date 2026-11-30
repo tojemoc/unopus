@@ -16,6 +16,7 @@ const LABELS: Record<string, string> = {
 	corePort: 'Sofie Core port',
 	ingestMediaRoot: 'Ingest media root folder',
 	previewBaseUrl: 'GFX preview base URL',
+	gfxEditorBaseUrl: 'GFX editor URL',
 	expectedStartTime: 'Planned start',
 	expectedEndTime: 'Planned end',
 	isTemplate: 'Save as template',
