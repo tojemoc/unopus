@@ -51,10 +51,12 @@ export async function ensureRundownMediaFolder(
 
 let previewBaseUrlCache: string | null = null
 let gfxEditorBaseUrlCache: string | null = null
+let whisperUrlCache: string | null = null
 
 export function clearPreviewBaseUrlCache(): void {
 	previewBaseUrlCache = null
 	gfxEditorBaseUrlCache = null
+	whisperUrlCache = null
 }
 
 export async function fetchPreviewBaseUrl(): Promise<string> {
@@ -73,6 +75,24 @@ export async function fetchGfxEditorBaseUrl(): Promise<string> {
 	const data = await request<{ gfxEditorBaseUrl: string }>('/api/config')
 	gfxEditorBaseUrlCache = (data.gfxEditorBaseUrl ?? '').replace(/\/$/, '')
 	return gfxEditorBaseUrlCache
+}
+
+/** Configured Whisper server base URL, or '' when transcription is disabled. */
+export async function fetchWhisperUrl(): Promise<string> {
+	if (whisperUrlCache !== null) {
+		return whisperUrlCache
+	}
+	const data = await request<{ whisperUrl?: string }>('/api/config')
+	whisperUrlCache = (data.whisperUrl ?? '').replace(/\/$/, '')
+	return whisperUrlCache
+}
+
+/** Transcribe a clip by ingest-relative path via the configured Whisper server. */
+export async function transcribeMedia(mediaPath: string): Promise<{ text: string }> {
+	return request<{ text: string }>('/api/media/transcribe', {
+		method: 'POST',
+		body: JSON.stringify({ path: mediaPath })
+	})
 }
 
 export async function fetchAppConfig(): Promise<{

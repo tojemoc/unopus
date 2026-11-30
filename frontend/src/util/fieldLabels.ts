@@ -17,6 +17,8 @@ const LABELS: Record<string, string> = {
 	ingestMediaRoot: 'Ingest media root folder',
 	previewBaseUrl: 'GFX preview base URL',
 	gfxEditorBaseUrl: 'GFX editor URL',
+	whisperUrl: 'Whisper transcription URL',
+	whisperLanguage: 'Whisper language code',
 	expectedStartTime: 'Planned start',
 	expectedEndTime: 'Planned end',
 	isTemplate: 'Save as template',

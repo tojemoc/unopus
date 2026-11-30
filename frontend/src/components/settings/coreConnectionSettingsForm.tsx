@@ -36,7 +36,9 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 					...values.value,
 					ingestMediaRoot: values.value.ingestMediaRoot?.trim() || '',
 					previewBaseUrl: normalizeOptionalUrl(values.value.previewBaseUrl),
-					gfxEditorBaseUrl: normalizeOptionalUrl(values.value.gfxEditorBaseUrl)
+					gfxEditorBaseUrl: normalizeOptionalUrl(values.value.gfxEditorBaseUrl),
+					whisperUrl: normalizeOptionalUrl(values.value.whisperUrl),
+					whisperLanguage: values.value.whisperLanguage?.trim() || ''
 				}
 				const updatedSettings = await dispatch(
 					updateSettings({ settings: nextSettings })
@@ -209,6 +211,58 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									sofie-demo-assets, default port 8080). Shown in the GFX preview panel's Editor
 									tab — the piece's template and data are deep-linked into it. Overrides{' '}
 									<code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+				<form.Field
+					name="whisperUrl"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('whisperUrl')}</Form.Label>
+								<Form.Control
+									name={field.name}
+									type="text"
+									value={field.state.value ?? ''}
+									onBlur={field.handleBlur}
+									placeholder="http://localhost:8000"
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+								<Form.Text className="text-muted">
+									Base URL of a self-hosted Whisper server (faster-whisper-server /
+									whisper.cpp, <code>POST /v1/audio/transcriptions</code>). When set, clip
+									fields get a Transcribe button that appends the transcript to the story
+									script. Leave empty to keep the feature hidden. Overrides{' '}
+									<code>WHISPER_URL</code> in backend <code>.env</code> when set.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+				<form.Field
+					name="whisperLanguage"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>
+									{friendlyLabel('whisperLanguage')}
+								</Form.Label>
+								<Form.Control
+									name={field.name}
+									type="text"
+									value={field.state.value ?? ''}
+									onBlur={field.handleBlur}
+									placeholder="sk"
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+								<Form.Text className="text-muted">
+									Optional language hint sent to the Whisper server (e.g.{' '}
+									<code>sk</code>). Leave empty to let the server auto-detect. Overrides{' '}
+									<code>WHISPER_LANGUAGE</code> in backend <code>.env</code> when set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />

@@ -4,9 +4,11 @@ import fs from 'fs/promises'
 import { resolveGfxTemplate } from '../background/gfxPreview'
 import {
 	ensureRundownMediaFolder,
+	getWhisperUrl,
 	listRundownMedia,
 	probeRelativeMediaDurationSeconds,
-	resolveMediaAbsolutePath
+	resolveMediaAbsolutePath,
+	transcribeMediaFile
 } from '../background/media'
 import { enrichMediaListingWithCoreReadiness } from '../background/mediaListingReadiness'
 
@@ -84,6 +86,37 @@ export function registerMediaRoutes(app: Application): void {
 			res.json({ path: mediaPath, durationSeconds: durationSeconds ?? null })
 		} catch (error) {
 			console.error(error)
+			res.status(400).json({ error: (error as Error).message })
+		}
+	})
+
+	app.post('/api/media/transcribe', async (req: Request, res: Response) => {
+		if (!getSessionUser(req)) {
+			res.status(401).json({ error: 'Not authenticated' })
+			return
+		}
+
+		if (!getWhisperUrl()) {
+			res.status(404).json({ error: 'Whisper transcription is not configured' })
+			return
+		}
+
+		const mediaPath = typeof req.body?.path === 'string' ? req.body.path.trim() : ''
+		if (!mediaPath) {
+			res.status(400).json({ error: 'Missing path in request body' })
+			return
+		}
+
+		try {
+			const absolutePath = resolveMediaAbsolutePath(mediaPath)
+			const text = await transcribeMediaFile(absolutePath)
+			res.json({ text })
+		} catch (error) {
+			console.error(error)
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+				res.status(404).json({ error: 'Media file not found' })
+				return
+			}
 			res.status(400).json({ error: (error as Error).message })
 		}
 	})

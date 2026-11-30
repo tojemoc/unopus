@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, it } from 'node:test'
 import { db } from './db.js'
 import {
 	getBundledGfxTemplatesRoot,
 	getPreviewBaseUrl,
+	listRundownMedia,
 	pickDurationSecondsFromFfprobeJson,
 	resolveGfxTemplateRoots
 } from './media.js'
@@ -80,6 +84,92 @@ describe('getPreviewBaseUrl', () => {
 			} else {
 				process.env.PREVIEW_BASE_URL = previousPreviewBaseUrl
 			}
+			restoreSettings()
+		}
+	})
+})
+
+/** Temporarily clear settings.ingestMediaRoot so INGEST_MEDIA_ROOT env wins. */
+function clearSettingsIngestMediaRoot(): () => void {
+	const row = db
+		.prepare(`SELECT document FROM settings WHERE id = 'settings'`)
+		.get() as { document: string } | undefined
+	if (!row) {
+		return () => undefined
+	}
+	const parsed = JSON.parse(row.document) as Record<string, unknown>
+	if (!('ingestMediaRoot' in parsed)) {
+		return () => undefined
+	}
+	const next = { ...parsed }
+	delete next.ingestMediaRoot
+	db.prepare(`UPDATE settings SET document = json(?) WHERE id = 'settings'`).run(JSON.stringify(next))
+	return () => {
+		db.prepare(`UPDATE settings SET document = json(?) WHERE id = 'settings'`).run(row.document)
+	}
+}
+
+function formatYyMmDd(date: Date): string {
+	const yy = String(date.getFullYear() % 100).padStart(2, '0')
+	const mm = String(date.getMonth() + 1).padStart(2, '0')
+	const dd = String(date.getDate()).padStart(2, '0')
+	return `${yy}-${mm}-${dd}`
+}
+
+describe('daily clips folder', () => {
+	it('lists clips from clips/<yy-mm-dd> of the rundown expectedStartTime', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))
+		const rundownId = `test-rundown-${Date.now()}`
+		// 30 Nov 2025, 18:30 local time
+		const start = new Date(2025, 10, 30, 18, 30).getTime()
+		const day = formatYyMmDd(new Date(start))
+		fs.mkdirSync(path.join(ingestRoot, 'clips', day), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, 'clips', day, 'syn1.mp4'), 'x')
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			rundownId,
+			JSON.stringify({ name: 'T', sync: false, isTemplate: false, expectedStartTime: start })
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		try {
+			const listing = await listRundownMedia(rundownId, 'clips')
+			assert.equal(listing.folderPath, `clips/${day}`)
+			assert.deepEqual(
+				listing.files.map((f) => f.path),
+				[`clips/${day}/syn1.mp4`]
+			)
+			// Non-clips subdirs (loops/wipes/assets) stay flat.
+			const loops = await listRundownMedia(rundownId, 'loops')
+			assert.equal(loops.folderPath, 'loops')
+		} finally {
+			if (previousRoot === undefined) {
+				delete process.env.INGEST_MEDIA_ROOT
+			} else {
+				process.env.INGEST_MEDIA_ROOT = previousRoot
+			}
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(rundownId)
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
+	it('falls back to today when the rundown does not exist', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		try {
+			const listing = await listRundownMedia('no-such-rundown', 'clips')
+			assert.equal(listing.folderPath, `clips/${formatYyMmDd(new Date())}`)
+			assert.equal(listing.folderExists, false)
+		} finally {
+			if (previousRoot === undefined) {
+				delete process.env.INGEST_MEDIA_ROOT
+			} else {
+				process.env.INGEST_MEDIA_ROOT = previousRoot
+			}
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
 			restoreSettings()
 		}
 	})

@@ -236,6 +236,16 @@ export const mutations = {
 			update.gfxEditorBaseUrl = normalizedUrl
 		}
 
+		if (update.whisperUrl !== undefined && update.whisperUrl !== '') {
+			const normalizedUrl = normalizeBaseUrl(update.whisperUrl)
+			if (!isValidHttpUrl(normalizedUrl)) {
+				return {
+					error: new Error('Whisper URL must be a valid http(s) URL')
+				}
+			}
+			update.whisperUrl = normalizedUrl
+		}
+
 		const previousTimezone =
 			existing?.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
 		const nextTimezone = normalized.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
@@ -257,6 +267,8 @@ export const mutations = {
 				'dailyCloneTimezone',
 				'previewBaseUrl',
 				'gfxEditorBaseUrl',
+				'whisperUrl',
+				'whisperLanguage',
 				'ingestMediaRoot',
 				'imeteoApiKey',
 				'imeteoForecastDay'
