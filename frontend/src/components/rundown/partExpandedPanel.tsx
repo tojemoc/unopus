@@ -131,7 +131,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		setWeatherSyncing(true)
 		try {
 			const result = await syncWeatherFromImeteo(livePart.id)
-			setScript(result.forecastText)
 			toasts.show({
 				headerContent: 'Weather synced',
 				bodyContent: `${result.cities.length} cities from iMeteo (${result.date} / ${result.day})`

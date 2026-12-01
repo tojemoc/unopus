@@ -20,7 +20,7 @@ const syncTailByPartId = new Map<string, Promise<unknown>>()
 /**
  * Pull iMeteo forecast into a part that already has a `weather` piece:
  * - piece.payload.cities ← GFX-compatible JSON string
- * - part.script ← forecastText (prompter copy)
+ * The part script is editorial text — sync never touches it.
  */
 export async function syncWeatherPartFromImeteo(options: {
 	partId: string
@@ -105,16 +105,8 @@ async function syncWeatherPartFromImeteoLocked(
 			throw pieceUpdateError ?? new Error('Failed to update weather piece')
 		}
 
-		const { result: partResult, error: partUpdateError } = await partsMutations.update({
-			...part,
-			script: forecastText
-		})
-		if (partUpdateError || !partResult) {
-			throw partUpdateError ?? new Error('Failed to update weather script')
-		}
-
 		updatedPiece = pieceResult
-		updatedPartId = partResult.id
+		updatedPartId = part.id
 		db.exec('COMMIT')
 	} catch (error) {
 		try {
@@ -125,9 +117,12 @@ async function syncWeatherPartFromImeteoLocked(
 		throw error
 	}
 
-	// Broadcast / Sofie push only after both rows are committed.
+	// Broadcast / Sofie push only after the row is committed — without the
+	// pieces:update emit, open editors keep the stale cities JSON and a later
+	// form save silently reverts the sync.
 	const io = getSocketIO()
 	if (io) {
+		io.emit('pieces:update', { action: 'update', pieces: [updatedPiece] })
 		broadcastStoryDurationSync(io, partId)
 	}
 
