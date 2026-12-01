@@ -70,6 +70,15 @@ export function getGfxEditorBaseUrl(): string {
 	return DEFAULT_GFX_EDITOR_BASE_URL
 }
 
+/** True only when the editor URL comes from settings/env — not the localhost default. */
+export function isGfxEditorConfigured(): boolean {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.gfxEditorBaseUrl?.trim() || process.env.GFX_EDITOR_URL?.trim()
+	if (!configured) return false
+	const normalized = normalizeBaseUrl(configured)
+	return Boolean(normalized && isValidHttpUrl(normalized))
+}
+
 /**
  * Base URL of a self-hosted OpenAI-compatible Whisper transcription server
  * (faster-whisper-server, whisper.cpp — `POST /v1/audio/transcriptions`).

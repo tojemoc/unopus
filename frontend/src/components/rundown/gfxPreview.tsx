@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	buildCasparBridgePreviewUrl,
 	buildCasparTemplateDataXml,
-	buildGfxEditorUrl,
 	buildQueryPreviewUrl,
 	fetchGfxTemplateResolution,
 	isSameOriginPreviewBase,
 	joinPreviewPath,
 	type GfxTemplateResolution
 } from '~/lib/gfxPreview'
-import { fetchAppConfig, fetchGfxEditorBaseUrl } from '~/lib/mediaApi'
+import { fetchAppConfig } from '~/lib/mediaApi'
 import type { Piece, TypeManifest } from '~backend/background/interfaces'
 import { resolveSourceEnabled, trimSourceText } from '~/util/sourcePayload'
 
@@ -80,6 +79,7 @@ export function GfxPreview({
 	const [editorBaseUrl, setEditorBaseUrl] = useState<string | null>(null)
 	const [mode, setMode] = useState<'preview' | 'editor'>('preview')
 	const [gfxEditorAvailable, setGfxEditorAvailable] = useState(false)
+	const [gfxEditorConfigured, setGfxEditorConfigured] = useState(false)
 	const [resolutionState, setResolutionState] = useState<
 		{ template: string; value: GfxTemplateResolution | null } | undefined
 	>(undefined)
@@ -102,6 +102,8 @@ export function GfxPreview({
 				if (!cancelled) {
 					setPreviewBaseUrl(config.previewBaseUrl)
 					setGfxEditorAvailable(config.gfxEditorAvailable)
+					setGfxEditorConfigured(config.gfxEditorConfigured)
+					setEditorBaseUrl(config.gfxEditorBaseUrl)
 				}
 			})
 			.catch((e) => {
@@ -109,13 +111,6 @@ export function GfxPreview({
 					setError((e as Error).message)
 				}
 			})
-		fetchGfxEditorBaseUrl()
-			.then((url) => {
-				if (!cancelled) {
-					setEditorBaseUrl(url)
-				}
-			})
-			.catch(() => undefined)
 		return () => {
 			cancelled = true
 		}
@@ -168,7 +163,11 @@ export function GfxPreview({
 
 	// The demo-assets graphics editor deep-links a template + JSON payload via query params.
 	const editorUrl = useMemo(() => {
-		if (!editorBaseUrl || !template) {
+		// Explicitly configured editor wins; otherwise fall back to the
+		// backend-hosted /preview when a usable checkout exists. The bare
+		// localhost default means "no editor" — nothing is guaranteed to listen.
+		const base = gfxEditorConfigured && editorBaseUrl ? editorBaseUrl : gfxEditorAvailable ? '/preview' : null
+		if (!base || !template) {
 			return null
 		}
 		const leaf = resolution?.relativePath
@@ -178,7 +177,7 @@ export function GfxPreview({
 			.pop()
 		const data = JSON.stringify(previewPayload)
 		try {
-			const url = new URL(editorBaseUrl)
+			const url = new URL(base, window.location.origin)
 			if (!url.pathname.endsWith('/')) {
 				url.pathname += '/'
 			}
@@ -192,7 +191,7 @@ export function GfxPreview({
 		} catch {
 			return null
 		}
-	}, [editorBaseUrl, template, resolution, previewPayload])
+	}, [editorBaseUrl, gfxEditorConfigured, gfxEditorAvailable, template, resolution, previewPayload])
 
 	const isEditor = mode === 'editor' && Boolean(editorUrl)
 	const frameUrl = isEditor ? editorUrl : previewUrl
@@ -275,7 +274,7 @@ export function GfxPreview({
 					</div>
 				) : null}
 			</div>
-			{(usesCasparBridge || (gfxEditorAvailable && resolution !== undefined)) && (
+			{(usesCasparBridge || editorUrl) && (
 				<div className="gfx-preview-controls mb-2">
 					{usesCasparBridge && !isEditor && (
 						<>
@@ -287,8 +286,8 @@ export function GfxPreview({
 							</button>
 						</>
 					)}
-					{gfxEditorAvailable && resolution !== undefined && (
-						<a href={buildGfxEditorUrl(template, resolution, previewPayload)} target="_blank" rel="noreferrer">
+					{editorUrl && (
+						<a href={editorUrl} target="_blank" rel="noreferrer">
 							Open in GFX editor
 						</a>
 					)}

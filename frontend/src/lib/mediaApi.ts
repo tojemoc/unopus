@@ -99,16 +99,22 @@ export async function fetchAppConfig(): Promise<{
 	previewBaseUrl: string
 	ingestMediaRoot: string
 	gfxEditorAvailable: boolean
+	gfxEditorBaseUrl: string
+	gfxEditorConfigured: boolean
 }> {
 	const data = await request<{
 		previewBaseUrl: string
 		ingestMediaRoot: string
 		gfxEditorAvailable?: boolean
+		gfxEditorBaseUrl?: string
+		gfxEditorConfigured?: boolean
 	}>('/api/config')
 	return {
 		previewBaseUrl: data.previewBaseUrl.replace(/\/$/, ''),
 		ingestMediaRoot: data.ingestMediaRoot,
-		gfxEditorAvailable: Boolean(data.gfxEditorAvailable)
+		gfxEditorAvailable: Boolean(data.gfxEditorAvailable),
+		gfxEditorBaseUrl: (data.gfxEditorBaseUrl ?? '').replace(/\/$/, ''),
+		gfxEditorConfigured: Boolean(data.gfxEditorConfigured)
 	}
 }
 
