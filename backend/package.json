@@ -30,7 +30,7 @@
 		"express": "^5.2.1",
 		"socket.io": "^4.8.3",
 		"type-fest": "^4.41.0",
-		"uuid": "^11.1.0"
+		"uuid": "^14.0.0"
 	},
 	"devDependencies": {
 		"@types/express": "^5.0.6",
