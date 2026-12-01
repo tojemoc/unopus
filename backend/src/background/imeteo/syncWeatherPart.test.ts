@@ -121,7 +121,8 @@ describe('syncWeatherPartFromImeteo', () => {
 		const { result: part } = await partsMutations.readOne(partId)
 		assert.ok(piece)
 		assert.ok(part)
-		assert.equal(part.script, forecastBody.forecastText)
+		// Sync must never touch editorial script text.
+		assert.equal(part.script, 'old script')
 		const cities = JSON.parse(String(piece.payload?.cities ?? '[]')) as { region: string }[]
 		assert.ok(cities.some((c) => c.region === 'BA'))
 		assert.ok(cities.some((c) => c.region === 'KE'))
@@ -148,6 +149,6 @@ describe('syncWeatherPartFromImeteo', () => {
 
 		// Local rows still committed before the push attempt.
 		const { result: part } = await partsMutations.readOne(partId)
-		assert.equal(part?.script, forecastBody.forecastText)
+		assert.equal(part?.script, 'old script')
 	})
 })
