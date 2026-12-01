@@ -1,5 +1,5 @@
 # ---------- Build Stage ----------
-FROM node:22-slim AS builder
+FROM node:26-slim AS builder
 
 # Set production environment
 ENV NODE_ENV=production

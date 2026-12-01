@@ -35,7 +35,7 @@
 	"devDependencies": {
 		"@tanstack/router-plugin": "^1.120.10",
 		"@types/bootstrap": "^5.2.10",
-		"@types/node": "^22.19.3",
+		"@types/node": "^26.0.0",
 		"@types/react": "^19.2.7",
 		"@types/react-dom": "^19.2.3",
 		"@typescript/native": "npm:typescript@~7.0.0",
