@@ -8,8 +8,10 @@ ENV DATA_DIR=/app/data
 # Set working directory
 WORKDIR /app
 
-# Enable Corepack and prepare Yarn 4
-RUN corepack enable && corepack prepare yarn@4.9.1 --activate
+# Node 25+ no longer bundles Corepack; the packageManager field pins Yarn.
+# Keep the Corepack cache readable by the runtime node user.
+ENV COREPACK_HOME=/usr/local/share/corepack
+RUN npm install --global corepack@0.36.0 && corepack enable
 
 # Copy the entire repo
 COPY . .
