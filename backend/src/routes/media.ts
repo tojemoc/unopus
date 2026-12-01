@@ -1,5 +1,6 @@
 import type { Application, Request, Response } from 'express'
 import { getUserFromSession, parseSessionCookie } from '../background/auth/authStore'
+import { canEditRundown } from '../background/auth/roles'
 import fs from 'fs/promises'
 import { resolveGfxTemplate } from '../background/gfxPreview'
 import {
@@ -91,8 +92,13 @@ export function registerMediaRoutes(app: Application): void {
 	})
 
 	app.post('/api/media/transcribe', async (req: Request, res: Response) => {
-		if (!getSessionUser(req)) {
+		const user = getSessionUser(req)
+		if (!user) {
 			res.status(401).json({ error: 'Not authenticated' })
+			return
+		}
+		if (!canEditRundown(user.role)) {
+			res.status(403).json({ error: 'Insufficient permissions' })
 			return
 		}
 

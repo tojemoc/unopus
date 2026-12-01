@@ -348,11 +348,12 @@ export interface ApplicationSettings {
 	/** Overrides GFX_EDITOR_URL env when set — demo-assets graphics editor embedded in GFX preview. */
 	gfxEditorBaseUrl?: string
 	/**
-	 * Overrides WHISPER_URL env — self-hosted OpenAI-compatible Whisper server
-	 * (e.g. faster-whisper-server / whisper.cpp). Empty/unset disables clip transcription.
+	 * Self-hosted OpenAI-compatible Whisper server (e.g. faster-whisper-server /
+	 * whisper.cpp). Empty falls back to WHISPER_URL env — clip transcription is
+	 * disabled only when neither is set.
 	 */
 	whisperUrl?: string
-	/** Overrides WHISPER_LANGUAGE env — optional language hint for Whisper (e.g. "sk"). */
+	/** Optional language hint for Whisper (e.g. "sk"). Empty falls back to WHISPER_LANGUAGE env. */
 	whisperLanguage?: string
 	/**
 	 * Template rundown id used for the daily scheduled clone.

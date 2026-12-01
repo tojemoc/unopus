@@ -176,12 +176,20 @@ export function GfxPreview({
 			.replace(/\/index$/, '')
 			.split('/')
 			.pop()
-		const params = new URLSearchParams({ template: leaf || template })
 		const data = JSON.stringify(previewPayload)
-		if (data !== '{}') {
-			params.set('data', data)
+		try {
+			const url = new URL(editorBaseUrl)
+			if (!url.pathname.endsWith('/')) {
+				url.pathname += '/'
+			}
+			url.searchParams.set('template', leaf || template)
+			if (data !== '{}') {
+				url.searchParams.set('data', data)
+			}
+			return url.toString()
+		} catch {
+			return null
 		}
-		return `${editorBaseUrl}/?${params.toString()}`
 	}, [editorBaseUrl, template, resolution, previewPayload])
 
 	const isEditor = mode === 'editor' && Boolean(editorUrl)

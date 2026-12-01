@@ -99,15 +99,36 @@ export function getWhisperLanguage(): string | undefined {
 
 const WHISPER_TIMEOUT_MS = 60_000
 const WHISPER_MODEL = 'whisper-1'
+/** SYN soundbites are tens of MB; a full clip file is buffered in memory per request. */
+const WHISPER_MAX_FILE_BYTES = 256 * 1024 * 1024
+
+let transcribeQueue: Promise<unknown> = Promise.resolve()
 
 /**
  * Transcribe a media file's audio via the configured Whisper server.
+ * Serialized single-flight so only one clip buffer is held at a time.
  * Throws when `whisperUrl` is not configured or the server call fails.
  */
 export async function transcribeMediaFile(absolutePath: string): Promise<string> {
+	const task = transcribeQueue.then(() => transcribeMediaFileInner(absolutePath))
+	transcribeQueue = task.catch(() => {})
+	return task
+}
+
+async function transcribeMediaFileInner(absolutePath: string): Promise<string> {
 	const whisperUrl = getWhisperUrl()
 	if (!whisperUrl) {
 		throw new Error('Whisper transcription is not configured')
+	}
+
+	const stats = await fs.stat(absolutePath)
+	if (!stats.isFile()) {
+		throw new Error('Not a media file')
+	}
+	if (stats.size > WHISPER_MAX_FILE_BYTES) {
+		throw new Error(
+			`Clip too large to transcribe (${Math.round(stats.size / 1024 / 1024)} MB > ${WHISPER_MAX_FILE_BYTES / 1024 / 1024} MB)`
+		)
 	}
 
 	const fileBuffer = await fs.readFile(absolutePath)
@@ -120,7 +141,11 @@ export async function transcribeMediaFile(absolutePath: string): Promise<string>
 		form.append('language', language)
 	}
 
-	const response = await fetch(`${whisperUrl}/v1/audio/transcriptions`, {
+	// Preserve any path prefix / query params on the configured base URL.
+	const url = new URL(whisperUrl)
+	url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1/audio/transcriptions`
+
+	const response = await fetch(url, {
 		method: 'POST',
 		body: form,
 		signal: AbortSignal.timeout(WHISPER_TIMEOUT_MS)

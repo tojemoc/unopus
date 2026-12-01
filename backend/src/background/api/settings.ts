@@ -11,6 +11,8 @@ import { defaultRundownManifest, loadTypeManifestsFromAssets, TYPE_MANIFESTS } f
 import { mutations as typeManifestMutations } from './typeManifests'
 import { mutations as rundownMutations } from './rundowns'
 import { Server, Socket } from 'socket.io'
+import type { AuthenticatedSocket } from '../auth/socketAuth'
+import { forbidRundownMutation } from '../auth/roles'
 import { isValidHttpUrl, isValidPreviewBaseUrl, normalizeBaseUrl } from '../settingsResolver'
 import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
@@ -334,6 +336,13 @@ export interface ReloadTypeManifestsOptions {
  */
 export function registerSettingsHandlers(socket: Socket, _io: Server) {
 	socket.on('settings', async (action, payload, callback) => {
+		if (action !== IpcOperationType.Read) {
+			const denied = forbidRundownMutation((socket as AuthenticatedSocket).data.user?.role)
+			if (denied) {
+				callback(denied)
+				return
+			}
+		}
 		switch (action) {
 			case IpcOperationType.Create:
 				{

@@ -235,8 +235,8 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									Base URL of a self-hosted Whisper server (faster-whisper-server /
 									whisper.cpp, <code>POST /v1/audio/transcriptions</code>). When set, clip
 									fields get a Transcribe button that appends the transcript to the story
-									script. Leave empty to keep the feature hidden. Overrides{' '}
-									<code>WHISPER_URL</code> in backend <code>.env</code> when set.
+									script. Empty falls back to <code>WHISPER_URL</code> in backend{' '}
+									<code>.env</code> — the feature stays hidden only when neither is set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -261,8 +261,9 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 								/>
 								<Form.Text className="text-muted">
 									Optional language hint sent to the Whisper server (e.g.{' '}
-									<code>sk</code>). Leave empty to let the server auto-detect. Overrides{' '}
-									<code>WHISPER_LANGUAGE</code> in backend <code>.env</code> when set.
+									<code>sk</code>). Empty falls back to <code>WHISPER_LANGUAGE</code> in
+									backend <code>.env</code>; the server auto-detects only when neither is
+									set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />

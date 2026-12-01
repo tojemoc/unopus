@@ -99,6 +99,10 @@ function TranscribeClipButton({ path, piece }: { path: string; piece: Piece }) {
 	const dispatch = useAppDispatch()
 	const toasts = useToasts()
 	const part = useAppSelector((state) => state.parts.parts?.find((p) => p.id === piece.partId))
+	// The transcribe call can take ~60s — the write must use the latest part, not
+	// the render snapshot, or it would stomp concurrent edits.
+	const partRef = useRef(part)
+	partRef.current = part
 	const [whisperConfigured, setWhisperConfigured] = useState(false)
 	const [transcribing, setTranscribing] = useState(false)
 
@@ -136,25 +140,30 @@ function TranscribeClipButton({ path, piece }: { path: string; piece: Piece }) {
 				})
 				return
 			}
-			if (!part) {
+			if (!partRef.current) {
 				// Part unreachable from this form — hand the text to the operator instead.
 				try {
 					await navigator.clipboard.writeText(transcript)
+					toasts.show({
+						headerContent: 'Transcribe clip',
+						bodyContent: 'Story not found — transcript copied to clipboard'
+					})
 				} catch {
 					// clipboard may be unavailable (permissions, non-secure context)
+					toasts.show({
+						headerContent: 'Transcribe clip',
+						bodyContent: `Story not found — transcript: ${transcript}`
+					})
 				}
-				toasts.show({
-					headerContent: 'Transcribe clip',
-					bodyContent: `Story not found — transcript copied to clipboard: ${transcript}`
-				})
 				return
 			}
+			const latestPart = partRef.current
 			await dispatch(
 				updatePart({
 					part: {
-						...part,
-						script: part.script?.trim()
-							? `${part.script.trimEnd()}\n\n${transcript}`
+						...latestPart,
+						script: latestPart.script?.trim()
+							? `${latestPart.script.trimEnd()}\n\n${transcript}`
 							: transcript
 					}
 				})
@@ -450,7 +459,7 @@ function PayloadField({
 										durationFromMediaRef.current = 'set'
 									}}
 								/>
-								{isClipPreviewPathField(fieldInfo) && (
+								{isClipPreviewPathField({ ...fieldInfo, subdir: fieldInfo.subdir ?? 'clips' }) && (
 									<TranscribeClipButton
 										path={typeof field.state.value === 'string' ? field.state.value : ''}
 										piece={piece}
