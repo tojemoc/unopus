@@ -183,7 +183,7 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 									isClearable
 									placeholderText="No start selected"
 									selected={field.state.value ? new Date(field.state.value) : null}
-									onChange={(date) => field.handleChange(date?.getTime())}
+									onChange={(date: Date | null) => field.handleChange(date?.getTime())}
 								/>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -202,7 +202,7 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 									isClearable
 									placeholderText="No end selected"
 									selected={field.state.value ? new Date(field.state.value) : null}
-									onChange={(date) => field.handleChange(date?.getTime())}
+									onChange={(date: Date | null) => field.handleChange(date?.getTime())}
 								/>
 							</Form.Group>
 							<FieldInfo field={field} />
