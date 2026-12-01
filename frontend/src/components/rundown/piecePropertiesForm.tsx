@@ -409,6 +409,20 @@ function PayloadField({
 										form.setFieldValue('payload.sourceDuration', null)
 										durationFromMediaRef.current = 'clear'
 									}}
+									onDurationProbe={(durationSeconds) => {
+										if (
+											typeof durationSeconds !== 'number' ||
+											!Number.isFinite(durationSeconds) ||
+											durationSeconds <= 0
+										) {
+											return
+										}
+										if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
+											return
+										}
+										// Refresh the source fact without changing editorial On air.
+										form.setFieldValue('payload.sourceDuration', Math.round(durationSeconds * 1000))
+									}}
 									onDurationSeconds={(durationSeconds) => {
 										if (
 											typeof durationSeconds !== 'number' ||
@@ -420,7 +434,15 @@ function PayloadField({
 										if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
 											return
 										}
-										form.setFieldValue('duration', durationSeconds)
+										// Seed an empty On air value, but preserve an operator override.
+										const currentDuration = form.state.values.duration
+										if (
+											typeof currentDuration !== 'number' ||
+											!Number.isFinite(currentDuration) ||
+											currentDuration <= 0
+										) {
+											form.setFieldValue('duration', durationSeconds)
+										}
 										form.setFieldValue(
 											'payload.sourceDuration',
 											Math.round(durationSeconds * 1000)
