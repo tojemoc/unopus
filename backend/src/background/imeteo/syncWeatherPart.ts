@@ -117,9 +117,12 @@ async function syncWeatherPartFromImeteoLocked(
 		throw error
 	}
 
-	// Broadcast / Sofie push only after both rows are committed.
+	// Broadcast / Sofie push only after the row is committed — without the
+	// pieces:update emit, open editors keep the stale cities JSON and a later
+	// form save silently reverts the sync.
 	const io = getSocketIO()
 	if (io) {
+		io.emit('pieces:update', { action: 'update', pieces: [updatedPiece] })
 		broadcastStoryDurationSync(io, partId)
 	}
 
