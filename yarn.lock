@@ -1534,7 +1534,7 @@ __metadata:
     "@typescript/native": "npm:typescript@~7.0.0"
     cross-env: "npm:^10.1.0"
     dotenv-cli: "npm:^11.0.0"
-    electron-is-dev: "npm:^2.0.0"
+    electron-is-dev: "npm:^3.0.0"
     express: "npm:^5.2.1"
     nodemon: "npm:^3.1.11"
     socket.io: "npm:^4.8.3"
@@ -3202,10 +3202,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"electron-is-dev@npm:^2.0.0":
-  version: 2.0.0
-  resolution: "electron-is-dev@npm:2.0.0"
-  checksum: 10c0/aa540115f144f9c8c788e13fc581be7b0f9f83422eecb940af6367c67d63c3a656e03ad9c1138f17bcfbafc9edca8b83f655feff24dead2cc4866169c6e565f9
+"electron-is-dev@npm:^3.0.0":
+  version: 3.0.1
+  resolution: "electron-is-dev@npm:3.0.1"
+  checksum: 10c0/80d37d61d44b8b7af0af90eab622b09e0f165afbc2560297c760356efa93fcb54dbbd13d4d6522da6474e261d630b76b804c86385564a1f3062d28fc59c340bd
   languageName: node
   linkType: hard
 
