@@ -1,9 +1,12 @@
 import type { Application, Request, Response } from 'express'
 import { getUserFromSession, parseSessionCookie } from '../background/auth/authStore'
 import {
+	getGfxEditorBaseUrl,
+	isGfxEditorConfigured,
 	getGfxEditorCheckout,
 	getIngestMediaRoot,
 	getPreviewBaseUrl,
+	getWhisperUrl,
 	hasGfxEditorSettings
 } from '../background/media'
 
@@ -31,10 +34,13 @@ export function registerConfigRoutes(app: Application): void {
 
 		res.json({
 			previewBaseUrl: getPreviewBaseUrl(),
+			gfxEditorBaseUrl: getGfxEditorBaseUrl(),
+			whisperUrl: getWhisperUrl() ?? '',
 			ingestMediaRoot: getIngestMediaRoot(),
 			// Advertise the editor only when its settings persistence is also
 			// available — the /preview mount itself stays up either way.
-			gfxEditorAvailable: hasGfxEditorSettings(getGfxEditorCheckout())
+			gfxEditorAvailable: hasGfxEditorSettings(getGfxEditorCheckout()),
+			gfxEditorConfigured: isGfxEditorConfigured()
 		})
 	})
 }

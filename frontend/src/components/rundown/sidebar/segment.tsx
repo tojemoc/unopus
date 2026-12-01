@@ -1,6 +1,6 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { createSelector } from '@reduxjs/toolkit'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector, type RootState } from '~/store/app'
 import { movePart, reorderParts } from '~/store/parts'
 import { copySegment, updateSegment } from '~/store/segments'
@@ -41,6 +41,7 @@ export function SidebarSegment({ segment }: { segment: Segment }) {
 	const navigate = useNavigate()
 	const toasts = useToasts()
 	const [isOpen, setIsOpen] = useState(true)
+	const rootRef = useRef<HTMLDivElement>(null)
 	const { expandedPartId } = useScriptExpand()
 	const insertTarget = usePartInsertTarget(segment.rundownId)
 
@@ -206,6 +207,7 @@ export function SidebarSegment({ segment }: { segment: Segment }) {
 
 	return (
 		<div
+			ref={rootRef}
 			className={`sidebar-segment ${isOpen ? 'open' : 'closed'}${isOnAirSegment ? ' sidebar-segment--on-air' : ''}${isSelectedSegment ? ' sidebar-segment--selected' : ''}`}
 			aria-current={isSelectedSegment ? 'true' : undefined}
 		>
@@ -216,7 +218,16 @@ export function SidebarSegment({ segment }: { segment: Segment }) {
 						onClick={(e) => {
 							e.preventDefault()
 							e.stopPropagation()
-							setIsOpen((open) => !open)
+							const next = !isOpen
+							setIsOpen(next)
+							// Expanding pins the segment to the top of the scroll container and
+							// it grows downward; collapsing just retracts in place (scrollTop
+							// unchanged, header keeps its position — no jump either way).
+							if (next) {
+								requestAnimationFrame(() =>
+									rootRef.current?.scrollIntoView({ block: 'start', inline: 'nearest' })
+								)
+							}
 						}}
 						aria-label={isOpen ? 'Collapse segment' : 'Expand segment'}
 					>

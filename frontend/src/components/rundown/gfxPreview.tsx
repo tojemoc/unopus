@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	buildCasparBridgePreviewUrl,
 	buildCasparTemplateDataXml,
-	buildGfxEditorUrl,
 	buildQueryPreviewUrl,
 	fetchGfxTemplateResolution,
 	isSameOriginPreviewBase,
@@ -77,7 +76,10 @@ export function GfxPreview({
 	payload: Record<string, unknown>
 }) {
 	const [previewBaseUrl, setPreviewBaseUrl] = useState<string | null>(null)
+	const [editorBaseUrl, setEditorBaseUrl] = useState<string | null>(null)
+	const [mode, setMode] = useState<'preview' | 'editor'>('preview')
 	const [gfxEditorAvailable, setGfxEditorAvailable] = useState(false)
+	const [gfxEditorConfigured, setGfxEditorConfigured] = useState(false)
 	const [resolutionState, setResolutionState] = useState<
 		{ template: string; value: GfxTemplateResolution | null } | undefined
 	>(undefined)
@@ -100,6 +102,8 @@ export function GfxPreview({
 				if (!cancelled) {
 					setPreviewBaseUrl(config.previewBaseUrl)
 					setGfxEditorAvailable(config.gfxEditorAvailable)
+					setGfxEditorConfigured(config.gfxEditorConfigured)
+					setEditorBaseUrl(config.gfxEditorBaseUrl)
 				}
 			})
 			.catch((e) => {
@@ -157,10 +161,45 @@ export function GfxPreview({
 		resolution?.mode === 'caspar' && previewBaseUrl && isSameOriginPreviewBase(previewBaseUrl)
 	)
 
+	// The demo-assets graphics editor deep-links a template + JSON payload via query params.
+	const editorUrl = useMemo(() => {
+		// Explicitly configured editor wins; otherwise fall back to the
+		// backend-hosted /preview when a usable checkout exists. The bare
+		// localhost default means "no editor" — nothing is guaranteed to listen.
+		const base = gfxEditorConfigured && editorBaseUrl ? editorBaseUrl : gfxEditorAvailable ? '/preview' : null
+		if (!base || !template) {
+			return null
+		}
+		const leaf = resolution?.relativePath
+			.replace(/\.html$/, '')
+			.replace(/\/index$/, '')
+			.split('/')
+			.pop()
+		const data = JSON.stringify(previewPayload)
+		try {
+			const url = new URL(base, window.location.origin)
+			if (!url.pathname.endsWith('/')) {
+				url.pathname += '/'
+			}
+			url.searchParams.set('template', leaf || template)
+			if (data !== '{}') {
+				url.searchParams.set('data', data)
+			} else {
+				url.searchParams.delete('data')
+			}
+			return url.toString()
+		} catch {
+			return null
+		}
+	}, [editorBaseUrl, gfxEditorConfigured, gfxEditorAvailable, template, resolution, previewPayload])
+
+	const isEditor = mode === 'editor' && Boolean(editorUrl)
+	const frameUrl = isEditor ? editorUrl : previewUrl
+
 	const postPreviewData = useCallback(
 		(action?: 'play' | 'stop' | 'update'): boolean => {
 			const target = iframeRef.current?.contentWindow
-			if (!usesCasparBridge || !bridgeReady || !target) {
+			if (!usesCasparBridge || isEditor || !bridgeReady || !target) {
 				return false
 			}
 			target.postMessage(
@@ -173,7 +212,7 @@ export function GfxPreview({
 			)
 			return true
 		},
-		[usesCasparBridge, bridgeReady, previewPayload]
+		[usesCasparBridge, isEditor, bridgeReady, previewPayload]
 	)
 
 	useEffect(() => {
@@ -194,7 +233,7 @@ export function GfxPreview({
 		setBridgeReady(false)
 		setFrameFailed(false)
 		autoPlayedRef.current = false
-	}, [previewUrl])
+	}, [frameUrl])
 
 	// First payload once the template is loaded plays it in; later edits only
 	// update() so typing in the form doesn't restart the animation. Autoplay is
@@ -214,10 +253,30 @@ export function GfxPreview({
 
 	return (
 		<div className="gfx-preview mb-3">
-			<h3 className="mb-2">GFX Preview</h3>
-			{(usesCasparBridge || (gfxEditorAvailable && resolution !== undefined)) && (
+			<div className="d-flex align-items-center justify-content-between mb-2">
+				<h3 className="mb-0">GFX Preview</h3>
+				{editorUrl ? (
+					<div className="btn-group btn-group-sm" role="group" aria-label="GFX preview mode">
+						<button
+							type="button"
+							className={`btn btn-outline-secondary${!isEditor ? ' active' : ''}`}
+							onClick={() => setMode('preview')}
+						>
+							Preview
+						</button>
+						<button
+							type="button"
+							className={`btn btn-outline-secondary${isEditor ? ' active' : ''}`}
+							onClick={() => setMode('editor')}
+						>
+							Editor
+						</button>
+					</div>
+				) : null}
+			</div>
+			{(usesCasparBridge || editorUrl) && (
 				<div className="gfx-preview-controls mb-2">
-					{usesCasparBridge && (
+					{usesCasparBridge && !isEditor && (
 						<>
 							<button type="button" disabled={!bridgeReady} onClick={() => postPreviewData('play')}>
 								Play
@@ -227,26 +286,26 @@ export function GfxPreview({
 							</button>
 						</>
 					)}
-					{gfxEditorAvailable && resolution !== undefined && (
-						<a href={buildGfxEditorUrl(template, resolution, previewPayload)} target="_blank" rel="noreferrer">
+					{editorUrl && (
+						<a href={editorUrl} target="_blank" rel="noreferrer">
 							Open in GFX editor
 						</a>
 					)}
 				</div>
 			)}
 			{error && <div className="text-warning small mb-2">Preview unavailable: {error}</div>}
-			{frameFailed && previewUrl ? (
+			{frameFailed && frameUrl ? (
 				<div className="text-warning small mb-2">
-					Could not load preview at <code>{previewUrl}</code>
+					Could not load preview at <code>{frameUrl}</code>
 				</div>
 			) : null}
-			{previewUrl ? (
-				<div className="gfx-preview-frame">
+			{frameUrl ? (
+				<div className={`gfx-preview-frame${isEditor ? ' gfx-preview-frame--editor' : ''}`}>
 					<iframe
 						ref={iframeRef}
-						key={previewUrl}
-						title={`GFX preview for ${piece.name}`}
-						src={previewUrl}
+						key={frameUrl}
+						title={isEditor ? `GFX editor for ${piece.name}` : `GFX preview for ${piece.name}`}
+						src={frameUrl}
 						onError={() => setFrameFailed(true)}
 						style={{
 							position: 'absolute',

@@ -765,6 +765,12 @@
 	overflow: hidden;
 }
 
+.gfx-preview-frame--editor {
+	max-width: none;
+	aspect-ratio: auto;
+	height: min(80vh, 60rem);
+}
+
 .clip-preview-frame {
 	position: relative;
 	width: min(100%, 28rem);
@@ -998,10 +1004,6 @@
 }
 
 .script-flow {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.35rem 0.4rem;
 	padding: 0.45rem 0.5rem;
 	border: 1px solid var(--re-border-subtle);
 	border-radius: var(--re-radius-md);
@@ -1037,21 +1039,23 @@
 }
 
 .script-flow__end-drop {
-	flex: 1 0 1.5rem;
+	display: block;
 	min-height: 1.25rem;
-	min-width: 1.5rem;
 }
 
 .script-flow__chip {
-	display: inline-flex;
+	// Block-level flex: every piece sits on its own line at the left edge,
+	// breaking the script text above and below it.
+	display: flex;
+	width: fit-content;
+	max-width: 100%;
 	align-items: center;
 	gap: 0.3rem;
-	max-width: 100%;
+	margin: 0.15rem 0;
 	padding: 0.12rem 0.4rem 0.12rem 0.15rem;
 	border: 1px solid;
 	border-radius: var(--re-radius-sm);
 	cursor: pointer;
-	vertical-align: middle;
 	color: var(--re-text);
 	font-size: 0.72rem;
 	background: color-mix(in srgb, var(--re-surface-2) 70%, transparent);

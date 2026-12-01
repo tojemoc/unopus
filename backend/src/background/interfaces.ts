@@ -345,6 +345,16 @@ export interface ApplicationSettings {
 	ingestMediaRoot?: string
 	/** Overrides PREVIEW_BASE_URL env when set. */
 	previewBaseUrl?: string
+	/** Overrides GFX_EDITOR_URL env when set — demo-assets graphics editor embedded in GFX preview. */
+	gfxEditorBaseUrl?: string
+	/**
+	 * Self-hosted OpenAI-compatible Whisper server (e.g. faster-whisper-server /
+	 * whisper.cpp). Empty falls back to WHISPER_URL env — clip transcription is
+	 * disabled only when neither is set.
+	 */
+	whisperUrl?: string
+	/** Optional language hint for Whisper (e.g. "sk"). Empty falls back to WHISPER_LANGUAGE env. */
+	whisperLanguage?: string
 	/**
 	 * Template rundown id used for the daily scheduled clone.
 	 * Must reference an existing rundown with `isTemplate === true`.

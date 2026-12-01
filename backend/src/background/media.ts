@@ -3,8 +3,14 @@ import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'path'
 import process from 'node:process'
-import type { MediaFileEntry } from './interfaces'
-import { isValidPreviewBaseUrl, normalizeBaseUrl, readApplicationSettingsSync } from './settingsResolver'
+import { db } from './db'
+import type { DBRundown, MediaFileEntry } from './interfaces'
+import {
+	isValidHttpUrl,
+	isValidPreviewBaseUrl,
+	normalizeBaseUrl,
+	readApplicationSettingsSync
+} from './settingsResolver'
 
 const DEFAULT_INGEST_MEDIA_ROOT = '../ingest'
 const DEFAULT_SUBDIR = 'clips'
@@ -43,6 +49,127 @@ export function getPreviewBaseUrl(): string {
 		}
 	}
 	return DEFAULT_PREVIEW_BASE_URL
+}
+
+const DEFAULT_GFX_EDITOR_BASE_URL = 'http://localhost:8080/preview'
+
+/**
+ * Base URL of the demo-assets graphics editor app (`npm run preview`, scripts/preview.mjs).
+ * Embedded in the GFX preview panel's Editor tab; deep-links a template + JSON payload.
+ * Settings `gfxEditorBaseUrl` overrides `GFX_EDITOR_URL` env.
+ */
+export function getGfxEditorBaseUrl(): string {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.gfxEditorBaseUrl?.trim() || process.env.GFX_EDITOR_URL?.trim()
+	if (configured) {
+		const normalized = normalizeBaseUrl(configured)
+		if (normalized && isValidHttpUrl(normalized)) {
+			return normalized
+		}
+	}
+	return DEFAULT_GFX_EDITOR_BASE_URL
+}
+
+/** True only when the editor URL comes from settings/env — not the localhost default. */
+export function isGfxEditorConfigured(): boolean {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.gfxEditorBaseUrl?.trim() || process.env.GFX_EDITOR_URL?.trim()
+	if (!configured) return false
+	const normalized = normalizeBaseUrl(configured)
+	return Boolean(normalized && isValidHttpUrl(normalized))
+}
+
+/**
+ * Base URL of a self-hosted OpenAI-compatible Whisper transcription server
+ * (faster-whisper-server, whisper.cpp — `POST /v1/audio/transcriptions`).
+ * Settings `whisperUrl` overrides `WHISPER_URL` env. Undefined = feature disabled.
+ */
+export function getWhisperUrl(): string | undefined {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.whisperUrl?.trim() || process.env.WHISPER_URL?.trim()
+	if (configured) {
+		const normalized = normalizeBaseUrl(configured)
+		if (normalized && isValidHttpUrl(normalized)) {
+			return normalized
+		}
+	}
+	return undefined
+}
+
+/**
+ * Optional Whisper language hint (e.g. "sk").
+ * Settings `whisperLanguage` overrides `WHISPER_LANGUAGE` env.
+ */
+export function getWhisperLanguage(): string | undefined {
+	const settings = readApplicationSettingsSync()
+	const configured = settings?.whisperLanguage?.trim() || process.env.WHISPER_LANGUAGE?.trim()
+	return configured || undefined
+}
+
+const WHISPER_TIMEOUT_MS = 60_000
+const WHISPER_MODEL = 'whisper-1'
+/** SYN soundbites are tens of MB; a full clip file is buffered in memory per request. */
+const WHISPER_MAX_FILE_BYTES = 256 * 1024 * 1024
+
+let transcribeQueue: Promise<unknown> = Promise.resolve()
+
+/**
+ * Transcribe a media file's audio via the configured Whisper server.
+ * Serialized single-flight so only one clip buffer is held at a time.
+ * Throws when `whisperUrl` is not configured or the server call fails.
+ */
+export async function transcribeMediaFile(absolutePath: string): Promise<string> {
+	const task = transcribeQueue.then(() => transcribeMediaFileInner(absolutePath))
+	transcribeQueue = task.catch(() => {})
+	return task
+}
+
+async function transcribeMediaFileInner(absolutePath: string): Promise<string> {
+	const whisperUrl = getWhisperUrl()
+	if (!whisperUrl) {
+		throw new Error('Whisper transcription is not configured')
+	}
+
+	const stats = await fs.stat(absolutePath)
+	if (!stats.isFile()) {
+		throw new Error('Not a media file')
+	}
+	if (stats.size > WHISPER_MAX_FILE_BYTES) {
+		throw new Error(
+			`Clip too large to transcribe (${Math.round(stats.size / 1024 / 1024)} MB > ${WHISPER_MAX_FILE_BYTES / 1024 / 1024} MB)`
+		)
+	}
+
+	const fileBuffer = await fs.readFile(absolutePath)
+	const form = new FormData()
+	form.append('file', new Blob([fileBuffer]), path.basename(absolutePath))
+	form.append('model', WHISPER_MODEL)
+	form.append('response_format', 'json')
+	const language = getWhisperLanguage()
+	if (language) {
+		form.append('language', language)
+	}
+
+	// Preserve any path prefix / query params on the configured base URL.
+	const url = new URL(whisperUrl)
+	url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1/audio/transcriptions`
+
+	const response = await fetch(url, {
+		method: 'POST',
+		body: form,
+		signal: AbortSignal.timeout(WHISPER_TIMEOUT_MS)
+	})
+	if (!response.ok) {
+		const detail = (await response.text().catch(() => '')).trim()
+		throw new Error(
+			`Whisper server returned ${response.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`
+		)
+	}
+	const body = (await response.json()) as { text?: unknown }
+	if (typeof body.text !== 'string') {
+		throw new Error('Whisper server returned no transcript text')
+	}
+	return body.text
 }
 
 /** Bundled stub templates shipped with the app (demo-assets/ copied into frontend/dist on build). */
@@ -187,17 +314,66 @@ function resolveIngestSubdir(subdir: string): string {
 }
 
 /**
- * Get the absolute path to the media folder for a rundown.
+ * Rundown `expectedStartTime` (ms epoch) from the rundowns table, or undefined
+ * when the rundown is missing/unreadable — callers fall back to today's date.
  */
-function getRundownMediaFolder(_rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
-	return resolveIngestSubdir(subdir)
+function readRundownExpectedStartTimeSync(rundownId: string): number | undefined {
+	try {
+		const row = db
+			.prepare(`SELECT document FROM rundowns WHERE id = ? LIMIT 1;`)
+			.get(rundownId) as DBRundown | undefined
+		if (!row) {
+			return undefined
+		}
+		const parsed = JSON.parse(row.document) as { expectedStartTime?: unknown }
+		return typeof parsed.expectedStartTime === 'number' && Number.isFinite(parsed.expectedStartTime)
+			? parsed.expectedStartTime
+			: undefined
+	} catch {
+		return undefined
+	}
+}
+
+/** Format a Date as the NAS daily clips folder name `yy-mm-dd` (local time). */
+function formatBroadcastDay(date: Date): string {
+	const yy = String(date.getFullYear() % 100).padStart(2, '0')
+	const mm = String(date.getMonth() + 1).padStart(2, '0')
+	const dd = String(date.getDate()).padStart(2, '0')
+	return `${yy}-${mm}-${dd}`
 }
 
 /**
- * Get the relative media folder path (sanitized subdirectory name).
+ * Broadcast day folder (`yy-mm-dd`) for a rundown — its `expectedStartTime`,
+ * or today when unset/lookup fails. Generated segment, never user input.
  */
-function getRelativeRundownMediaFolder(_rundownId: string, subdir: string): string {
+function getRundownBroadcastDay(rundownId: string): string {
+	const expectedStart = readRundownExpectedStartTimeSync(rundownId)
+	return formatBroadcastDay(expectedStart !== undefined ? new Date(expectedStart) : new Date())
+}
+
+/**
+ * Get the absolute path to the media folder for a rundown.
+ * `clips` lives in a per-day NAS folder `clips/<yy-mm-dd>/` (created by
+ * scripts/create-daily-clips-folder.sh — the mount may be read-only here);
+ * other subdirs (loops/wipes/assets) stay flat.
+ */
+function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
+	const baseDir = resolveIngestSubdir(subdir)
+	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
+		return path.join(baseDir, getRundownBroadcastDay(rundownId))
+	}
+	return baseDir
+}
+
+/**
+ * Get the relative media folder path (sanitized subdirectory name,
+ * plus `yy-mm-dd` for the daily clips folder).
+ */
+function getRelativeRundownMediaFolder(rundownId: string, subdir: string): string {
 	const safeSubdir = subdir.replace(/[/\\]/g, '')
+	if (safeSubdir === DEFAULT_SUBDIR) {
+		return path.posix.join(safeSubdir, getRundownBroadcastDay(rundownId))
+	}
 	return safeSubdir
 }
 
@@ -636,6 +812,22 @@ export async function ensureRundownMediaFolder(
 	subdir: string = DEFAULT_SUBDIR
 ): Promise<RundownMediaListing> {
 	const mediaDir = getRundownMediaFolder(rundownId, subdir)
-	await fs.mkdir(mediaDir, { recursive: true })
+	try {
+		await fs.mkdir(mediaDir, { recursive: true })
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code
+		// Read-only NAS mounts must not break the picker — the daily clips
+		// folder is created by cron (scripts/create-daily-clips-folder.sh).
+		if (code !== 'ENOTSUP' && code !== 'EROFS' && code !== 'EACCES') {
+			throw error
+		}
+		return {
+			files: [],
+			folderPath: getRelativeRundownMediaFolder(rundownId, subdir),
+			absoluteFolderPath: mediaDir,
+			folderExists: false,
+			ingestMediaRoot: getIngestMediaRoot()
+		}
+	}
 	return listRundownMedia(rundownId, subdir)
 }

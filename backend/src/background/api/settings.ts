@@ -11,7 +11,9 @@ import { defaultRundownManifest, loadTypeManifestsFromAssets, TYPE_MANIFESTS } f
 import { mutations as typeManifestMutations } from './typeManifests'
 import { mutations as rundownMutations } from './rundowns'
 import { Server, Socket } from 'socket.io'
-import { isValidPreviewBaseUrl, normalizeBaseUrl } from '../settingsResolver'
+import type { AuthenticatedSocket } from '../auth/socketAuth'
+import { forbidRundownMutation } from '../auth/roles'
+import { isValidHttpUrl, isValidPreviewBaseUrl, normalizeBaseUrl } from '../settingsResolver'
 import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
 	isValidDailyCloneTime,
@@ -226,6 +228,26 @@ export const mutations = {
 			update.previewBaseUrl = normalizedUrl
 		}
 
+		if (update.gfxEditorBaseUrl !== undefined && update.gfxEditorBaseUrl !== '') {
+			const normalizedUrl = normalizeBaseUrl(update.gfxEditorBaseUrl)
+			if (!isValidHttpUrl(normalizedUrl)) {
+				return {
+					error: new Error('GFX editor URL must be a valid http(s) URL')
+				}
+			}
+			update.gfxEditorBaseUrl = normalizedUrl
+		}
+
+		if (update.whisperUrl !== undefined && update.whisperUrl !== '') {
+			const normalizedUrl = normalizeBaseUrl(update.whisperUrl)
+			if (!isValidHttpUrl(normalizedUrl)) {
+				return {
+					error: new Error('Whisper URL must be a valid http(s) URL')
+				}
+			}
+			update.whisperUrl = normalizedUrl
+		}
+
 		const previousTimezone =
 			existing?.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
 		const nextTimezone = normalized.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
@@ -246,6 +268,9 @@ export const mutations = {
 				'dailyCloneTime',
 				'dailyCloneTimezone',
 				'previewBaseUrl',
+				'gfxEditorBaseUrl',
+				'whisperUrl',
+				'whisperLanguage',
 				'ingestMediaRoot',
 				'imeteoApiKey',
 				'imeteoForecastDay'
@@ -311,6 +336,13 @@ export interface ReloadTypeManifestsOptions {
  */
 export function registerSettingsHandlers(socket: Socket, _io: Server) {
 	socket.on('settings', async (action, payload, callback) => {
+		if (action !== IpcOperationType.Read) {
+			const denied = forbidRundownMutation((socket as AuthenticatedSocket).data.user?.role)
+			if (denied) {
+				callback(denied)
+				return
+			}
+		}
 		switch (action) {
 			case IpcOperationType.Create:
 				{

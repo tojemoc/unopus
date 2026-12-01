@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form'
-import { Button, ButtonGroup, Col, Form, Modal, Row } from 'react-bootstrap'
+import { Button, ButtonGroup, Col, Form, Modal, Row, Spinner } from 'react-bootstrap'
 import type {
 	Piece,
 	PayloadManifest,
@@ -8,7 +8,7 @@ import type {
 } from '~backend/background/interfaces'
 import { ManifestFieldType, TypeManifestEntity } from '~backend/background/interfaces'
 import { FieldInfo } from '../form'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useAppDispatch, useAppSelector } from '~/store/app'
 import { removePiece, updatePiece } from '~/store/pieces'
@@ -32,6 +32,7 @@ import {
 import {
 	isBypassClipField,
 	isBypassField,
+	isClipPreviewPathField,
 	isHeadlineField,
 	isPrimaryClipField,
 	isPrimaryContentField,
@@ -40,6 +41,7 @@ import {
 	resolvePieceName,
 	previewPayloadSnapshotKey
 } from '~/util/pieceName'
+import { fetchWhisperUrl, transcribeMedia } from '~/lib/mediaApi'
 import {
 	clampToFieldMaxLength,
 	findPayloadMaxLengthViolation,
@@ -86,6 +88,120 @@ function categorizePayloadFields(manifest: TypeManifest | undefined) {
 	}
 
 	return { clip, headline, content, bypass, source, other }
+}
+
+/**
+ * "Transcribe" button for clip fields — posts the picked clip to the backend
+ * Whisper proxy and appends the transcript to the parent part's script.
+ * Rendered only when a Whisper server is configured (Settings → Connection).
+ */
+function TranscribeClipButton({ path, piece }: { path: string; piece: Piece }) {
+	const dispatch = useAppDispatch()
+	const toasts = useToasts()
+	const part = useAppSelector((state) => state.parts.parts?.find((p) => p.id === piece.partId))
+	// The transcribe call can take ~60s — the write must use the latest part, not
+	// the render snapshot, or it would stomp concurrent edits.
+	const partRef = useRef(part)
+	partRef.current = part
+	const [whisperConfigured, setWhisperConfigured] = useState(false)
+	const [transcribing, setTranscribing] = useState(false)
+
+	useEffect(() => {
+		let cancelled = false
+		fetchWhisperUrl()
+			.then((url) => {
+				if (!cancelled) {
+					setWhisperConfigured(Boolean(url))
+				}
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setWhisperConfigured(false)
+				}
+			})
+		return () => {
+			cancelled = true
+		}
+	}, [])
+
+	if (!whisperConfigured || !path.trim()) {
+		return null
+	}
+
+	const transcribe = async () => {
+		setTranscribing(true)
+		try {
+			const { text } = await transcribeMedia(path.trim())
+			const transcript = text.trim()
+			if (!transcript) {
+				toasts.show({
+					headerContent: 'Transcribe clip',
+					bodyContent: 'Whisper returned an empty transcript'
+				})
+				return
+			}
+			if (!partRef.current) {
+				// Part unreachable from this form — hand the text to the operator instead.
+				try {
+					await navigator.clipboard.writeText(transcript)
+					toasts.show({
+						headerContent: 'Transcribe clip',
+						bodyContent: 'Story not found — transcript copied to clipboard'
+					})
+				} catch {
+					// clipboard may be unavailable (permissions, non-secure context)
+					toasts.show({
+						headerContent: 'Transcribe clip',
+						bodyContent: `Story not found — transcript: ${transcript}`
+					})
+				}
+				return
+			}
+			const latestPart = partRef.current
+			await dispatch(
+				updatePart({
+					part: {
+						...latestPart,
+						script: latestPart.script?.trim()
+							? `${latestPart.script.trimEnd()}\n\n${transcript}`
+							: transcript
+					}
+				})
+			).unwrap()
+			toasts.show({
+				headerContent: 'Transcribe clip',
+				bodyContent: 'Transcript appended to the story script'
+			})
+		} catch (e) {
+			console.error(e)
+			toasts.show({
+				headerContent: 'Transcribe clip',
+				bodyContent: e instanceof Error ? e.message : 'Transcription failed'
+			})
+		} finally {
+			setTranscribing(false)
+		}
+	}
+
+	return (
+		<Button
+			type="button"
+			variant="outline-secondary"
+			size="sm"
+			className="mt-1"
+			disabled={transcribing}
+			onClick={() => void transcribe()}
+		>
+			{transcribing ? (
+				<>
+					<Spinner animation="border" size="sm" className="me-1" />
+					Transcribing…
+				</>
+			) : (
+				'Transcribe'
+			)}
+		</Button>
+	)
 }
 
 function PayloadField({
@@ -285,64 +401,71 @@ function PayloadField({
 						)}
 
 						{fieldInfo.type === ManifestFieldType.MediaPick && (
-							<MediaPickerField
-								name={field.name}
-								rundownId={piece.rundownId}
-								subdir={fieldInfo.subdir ?? 'clips'}
-								value={field.state.value as string | undefined}
-								onBlur={field.handleBlur}
-								onChange={(value) => field.handleChange(value)}
-								onDurationClear={() => {
-									if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
-										return
-									}
-									// null survives JSON/IPC; undefined is dropped and the old duration returns.
-									form.setFieldValue('duration', null)
-									form.setFieldValue('payload.sourceDuration', null)
-									durationFromMediaRef.current = 'clear'
-								}}
-								onDurationProbe={(durationSeconds) => {
-									if (
-										typeof durationSeconds !== 'number' ||
-										!Number.isFinite(durationSeconds) ||
-										durationSeconds <= 0
-									) {
-										return
-									}
-									if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
-										return
-									}
-									// Mount-probe refreshes only the probe fact — never editorial On air.
-									form.setFieldValue('payload.sourceDuration', Math.round(durationSeconds * 1000))
-								}}
-								onDurationSeconds={(durationSeconds) => {
-									if (
-										typeof durationSeconds !== 'number' ||
-										!Number.isFinite(durationSeconds) ||
-										durationSeconds <= 0
-									) {
-										return
-									}
-									if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
-										return
-									}
-									// Empty On air → fill with probed source length; a set
-									// On air is the operator's override and stays untouched.
-									const currentDuration = form.state.values.duration
-									if (
-										typeof currentDuration !== 'number' ||
-										!Number.isFinite(currentDuration) ||
-										currentDuration <= 0
-									) {
-										form.setFieldValue('duration', durationSeconds)
-									}
-									form.setFieldValue(
-										'payload.sourceDuration',
-										Math.round(durationSeconds * 1000)
-									)
-									durationFromMediaRef.current = 'set'
-								}}
-							/>
+							<>
+								<MediaPickerField
+									name={field.name}
+									rundownId={piece.rundownId}
+									subdir={fieldInfo.subdir ?? 'clips'}
+									value={field.state.value as string | undefined}
+									onBlur={field.handleBlur}
+									onChange={(value) => field.handleChange(value)}
+									onDurationClear={() => {
+										if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
+											return
+										}
+										// null survives JSON/IPC; undefined is dropped and the old duration returns.
+										form.setFieldValue('duration', null)
+										form.setFieldValue('payload.sourceDuration', null)
+										durationFromMediaRef.current = 'clear'
+									}}
+									onDurationProbe={(durationSeconds) => {
+										if (
+											typeof durationSeconds !== 'number' ||
+											!Number.isFinite(durationSeconds) ||
+											durationSeconds <= 0
+										) {
+											return
+										}
+										if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
+											return
+										}
+										// Refresh the source fact without changing editorial On air.
+										form.setFieldValue('payload.sourceDuration', Math.round(durationSeconds * 1000))
+									}}
+									onDurationSeconds={(durationSeconds) => {
+										if (
+											typeof durationSeconds !== 'number' ||
+											!Number.isFinite(durationSeconds) ||
+											durationSeconds <= 0
+										) {
+											return
+										}
+										if (fieldInfo.id !== 'fileName' && fieldInfo.id !== 'iluFile') {
+											return
+										}
+										// Seed an empty On air value, but preserve an operator override.
+										const currentDuration = form.state.values.duration
+										if (
+											typeof currentDuration !== 'number' ||
+											!Number.isFinite(currentDuration) ||
+											currentDuration <= 0
+										) {
+											form.setFieldValue('duration', durationSeconds)
+										}
+										form.setFieldValue(
+											'payload.sourceDuration',
+											Math.round(durationSeconds * 1000)
+										)
+										durationFromMediaRef.current = 'set'
+									}}
+								/>
+								{isClipPreviewPathField({ ...fieldInfo, subdir: fieldInfo.subdir ?? 'clips' }) && (
+									<TranscribeClipButton
+										path={typeof field.state.value === 'string' ? field.state.value : ''}
+										piece={piece}
+									/>
+								)}
+							</>
 						)}
 					</Form.Group>
 					<FieldInfo field={field} />
