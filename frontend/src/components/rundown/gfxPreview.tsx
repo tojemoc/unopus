@@ -185,6 +185,8 @@ export function GfxPreview({
 			url.searchParams.set('template', leaf || template)
 			if (data !== '{}') {
 				url.searchParams.set('data', data)
+			} else {
+				url.searchParams.delete('data')
 			}
 			return url.toString()
 		} catch {
