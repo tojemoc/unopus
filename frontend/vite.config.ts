@@ -36,7 +36,7 @@ export default defineConfig({
 				target: 'http://127.0.0.1:3010',
 				changeOrigin: true
 			},
-			// sofie-demo-assets GFX editor + its template/font/event endpoints.
+			// Backend-hosted GFX editor + its template/font/event endpoints.
 			'/preview': {
 				target: 'http://127.0.0.1:3010',
 				changeOrigin: true

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ---------- Build Stage ----------
 FROM node:26-slim AS builder
 
@@ -21,21 +22,27 @@ RUN yarn install --frozen-lockfile
 
 # Canonical type manifests live in tojemoc/sofie assets/ (not this repo).
 # fetch-sofie-megarepo-assets.sh pins an immutable commit SHA and verifies SHA-256s.
+# The GFX editor is committed in gfx-editor/; bundling the pinned demo-assets
+# template payload lets the backend serve it against real templates same-origin.
 #
 # ffmpeg (ffprobe) stays in the image: media picker / Source length / VO-VT timing
 # spawn `ffprobe`. Without it, probes fail silently and On air is never seeded from clip length.
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates ffmpeg \
+RUN --mount=type=secret,id=demo_assets_token \
+	apt-get update && apt-get install -y --no-install-recommends curl ca-certificates ffmpeg git \
 	&& bash scripts/fetch-sofie-megarepo-assets.sh /app/.sofie-assets \
-	&& apt-get purge -y curl \
+	&& DEMO_ASSETS_TOKEN="$(cat /run/secrets/demo_assets_token 2>/dev/null || true)" \
+		bash scripts/fetch-sofie-demo-assets-templates.sh /app/demo-assets-checkout \
+	&& apt-get purge -y curl git \
 	&& apt-get autoremove -y \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& command -v ffprobe >/dev/null
 ENV SOFIE_MEGAREPO_ASSETS=/app/.sofie-assets
+ENV DEMO_ASSETS_ROOT=/app/demo-assets-checkout
 
 # Build the app
 RUN yarn build
 
-RUN mkdir /app/data && chown -R node:node /app /app/data
+RUN mkdir /app/data && chown -R node:node /app/data /app/demo-assets-checkout
 
 USER node
 

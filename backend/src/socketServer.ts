@@ -29,7 +29,7 @@ import { listCachedPlayoutUpdates } from './background/playoutLockService'
 import {
 	getBundledGfxTemplatesRoot,
 	getDemoAssetsRepoRoot,
-	getGfxEditorCheckout,
+	getGfxEditorRoot,
 	resolveGfxTemplateRoots
 } from './background/media'
 
@@ -42,19 +42,23 @@ const gfxEditorEventClients = new Set<Response>()
 
 /**
  * Reload notifier for the GFX editor: template/gfx edits reload the preview
- * iframe, preview-app edits reload the whole page. fs.watch is recursive where
- * the runtime supports it so nested template/preview dirs also trigger reloads;
+ * iframe, editor-app edits reload the whole page. fs.watch is recursive where
+ * the runtime supports it so nested template/editor dirs also trigger reloads;
  * on runtimes without recursive watch it falls back to direct children only.
  */
-function registerTemplateFileWatch(repoRoot: string, notify: (reloadPage: boolean) => void): void {
+function registerTemplateFileWatch(
+	templateGfxRoot: string,
+	editorRoot: string,
+	notify: (reloadPage: boolean) => void
+): void {
 	let timer: NodeJS.Timeout | undefined
 	let reloadNeeded = false
 	// Recursive watch where supported (macOS/Windows, and Linux on Node ≥ 19.1)
-	// so edits under nested template/preview dirs also reach /events; flat
+	// so edits under nested template/editor dirs also reach /events; flat
 	// fallback on runtimes without it — both folders are flat today anyway.
 	let recursiveWatch = false
 	try {
-		const probe = fsSync.watch(repoRoot, { recursive: true }, () => {})
+		const probe = fsSync.watch(editorRoot, { recursive: true }, () => {})
 		probe.close()
 		recursiveWatch = true
 	} catch {
@@ -110,8 +114,8 @@ function registerTemplateFileWatch(repoRoot: string, notify: (reloadPage: boolea
 		}
 		attach()
 	}
-	arm(path.join(repoRoot, 'template', 'gfx'), false)
-	arm(path.join(repoRoot, 'preview'), true)
+	arm(templateGfxRoot, false)
+	arm(editorRoot, true)
 }
 
 /**
@@ -233,38 +237,37 @@ export async function initSocketServer(port: number = 3010) {
 			res.sendFile(path.join(getBundledGfxTemplatesRoot(), '_gfx-preview-bridge.html'))
 		})
 
-		// sofie-demo-assets checkout: serve the standalone GFX editor (`/preview/`),
-		// its templates and fonts same-origin, and proxy the template-settings API.
-		// Probed once here — the mounted checkout is the one /api/config advertises.
-		// `/fonts` mounts off the repo root (not the editor gate) — a checkout that
-		// ships templates without the preview app still serves its templates via
-		// /demo-assets, and those templates reference checkout fonts.
+		// The GFX editor is committed in this repo; sofie-demo-assets provides the
+		// real templates/fonts it edits. Probed once here — the mounted checkout is
+		// the one /api/config advertises.
 		const demoAssetsCheckout = getDemoAssetsRepoRoot()
 		if (demoAssetsCheckout) {
 			app.use('/fonts', express.static(path.join(demoAssetsCheckout, 'public', 'fonts')))
 		}
-		const demoAssetsRepoRoot = getGfxEditorCheckout()
-		if (demoAssetsRepoRoot) {
-			console.log(`GFX editor (sofie-demo-assets): ${demoAssetsRepoRoot}`)
-			app.use('/preview', express.static(path.join(demoAssetsRepoRoot, 'preview')))
-			app.use('/template', express.static(path.join(demoAssetsRepoRoot, 'template')))
+		const gfxEditorRoot = getGfxEditorRoot()
+		if (gfxEditorRoot && demoAssetsCheckout) {
+			console.log(`GFX editor: ${gfxEditorRoot} (templates: ${demoAssetsCheckout})`)
+			app.use('/preview', express.static(path.join(gfxEditorRoot, 'app')))
+			app.use('/template', express.static(path.join(demoAssetsCheckout, 'template')))
 			app.get('/events', (req, res) => {
 				res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
 				res.write(': connected\n\n')
 				gfxEditorEventClients.add(res)
 				req.on('close', () => gfxEditorEventClients.delete(res))
 			})
-			registerTemplateFileWatch(demoAssetsRepoRoot, (reloadPage) => {
-				for (const client of gfxEditorEventClients) {
-					client.write(`data: ${JSON.stringify({ reloadPage })}\n\n`)
+			registerTemplateFileWatch(
+				path.join(demoAssetsCheckout, 'template', 'gfx'),
+				gfxEditorRoot,
+				(reloadPage) => {
+					for (const client of gfxEditorEventClients) {
+						client.write(`data: ${JSON.stringify({ reloadPage })}\n\n`)
+					}
 				}
-			})
-			// The save/restore implementation lives in the demo-assets repo (ESM) —
-			// same API contract as the standalone preview server. `new Function` keeps
-			// a native dynamic import: TS downlevels import() to require() under
-			// CommonJS, which fails if the .mjs ever uses top-level await.
+			)
+			// `new Function` keeps a native dynamic import: TS downlevels import() to
+			// require() under CommonJS, which fails if the .mjs ever uses top-level await.
 			const templateSettingsModule = pathToFileURL(
-				path.join(demoAssetsRepoRoot, 'scripts', 'template-settings.mjs')
+				path.join(gfxEditorRoot, 'server', 'template-settings.mjs')
 			).href
 			type TemplateSettingsModule = {
 				readSettings: (root: string, template: string) => Promise<unknown>
@@ -278,7 +281,7 @@ export async function initSocketServer(port: number = 3010) {
 				try {
 					const { readSettings } = await loadTemplateSettings()
 					const template = typeof req.query.template === 'string' ? req.query.template : ''
-					res.json(await readSettings(demoAssetsRepoRoot, template))
+					res.json(await readSettings(demoAssetsCheckout, template))
 				} catch (error) {
 					const err = error as Error & { status?: number }
 					res.status(err.status || 500).json({ error: err.message })
@@ -287,7 +290,7 @@ export async function initSocketServer(port: number = 3010) {
 			app.post('/api/template-settings', async (req, res) => {
 				try {
 					const { saveSettings } = await loadTemplateSettings()
-					res.json(await saveSettings(demoAssetsRepoRoot, req.body))
+					res.json(await saveSettings(demoAssetsCheckout, req.body))
 				} catch (error) {
 					const err = error as Error & { status?: number }
 					res.status(err.status || 500).json({ error: err.message })

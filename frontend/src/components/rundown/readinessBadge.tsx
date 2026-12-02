@@ -28,11 +28,11 @@ export function ReadinessBadge({
 
 	const icon =
 		state === 'ready' ? (
-			<IconMediaReady size={compact ? 10 : 12} />
+			<IconMediaReady size={compact ? 13 : 12} />
 		) : state === 'not-ready' ? (
-			<IconMediaMissing size={compact ? 10 : 12} />
+			<IconMediaMissing size={compact ? 13 : 12} />
 		) : (
-			<IconClip size={compact ? 10 : 12} />
+			<IconClip size={compact ? 13 : 12} />
 		)
 
 	const badge = (

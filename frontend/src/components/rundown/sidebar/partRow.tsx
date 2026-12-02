@@ -21,7 +21,7 @@ import {
 } from '~/util/scriptReadingTime'
 import { resolveEffectiveIluDurationMode } from '~backend/background/storyDuration'
 import { firstScriptLine } from '~/util/scriptPreview'
-import { resolveShowPartScriptExcerpt } from '~/util/scriptExcerptPreference'
+import { resolveScriptRowTextMode } from '~/util/scriptExcerptPreference'
 import { resolveEditorialStatus } from '~/util/editorialStatus'
 import { requestPresenceFocus, useRowLocks } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
@@ -107,7 +107,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		findTypeManifest(state.typeManifests.manifests, livePart.partType, TypeManifestEntity.Part)
 	)
 	const userScriptCps = useAppSelector((s) => s.auth.user?.scriptCps)
-	const userShowScriptExcerpt = useAppSelector((s) => s.auth.user?.showPartScriptExcerpt)
+	const userScriptRowTextMode = useAppSelector((s) => s.auth.user?.scriptRowTextMode)
 	const userRole = useAppSelector((s) => s.auth.user?.role)
 	const settings = useAppSelector((s) => s.settings.settings)
 	const allPieces = useAppSelector((s) => s.pieces.pieces)
@@ -138,11 +138,14 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		requireEditorCheckForAir: Boolean(settings?.requireEditorCheckForAir)
 	})
 
-	const showScriptExcerpt = resolveShowPartScriptExcerpt(
-		userShowScriptExcerpt,
+	const scriptRowTextMode = resolveScriptRowTextMode(
+		userScriptRowTextMode,
 		settings?.showPartScriptExcerpt
 	)
-	const scriptPreview = showScriptExcerpt ? firstScriptLine(livePart.script) : null
+	const scriptText = livePart.script?.trim() ? livePart.script.trim() : null
+	const scriptPreview =
+		scriptRowTextMode === 'excerpt' ? firstScriptLine(livePart.script) : null
+	const scriptFull = scriptRowTextMode === 'full' ? scriptText : null
 	const typeColour = partTypeManifest?.colour ?? '#666'
 	const mediaPieceCount = partPieces.filter(
 		(piece) => readiness?.pieces[piece.id]?.requirements.length
@@ -405,6 +408,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 						</span>
 					) : null}
 					{scriptPreview ? <div className="story-row__script">{scriptPreview}</div> : null}
+					{scriptFull ? <div className="story-row__script story-row__script--full">{scriptFull}</div> : null}
 				</div>
 				<div className="col-meta" aria-hidden={!hasScript && mediaPieceCount === 0}>
 					{mediaPieceCount > 0 ? (

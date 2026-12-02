@@ -13,7 +13,8 @@ import {
 	updateUser,
 	updateUserProfile
 } from '../background/auth/authStore'
-import type { SessionUser, UserRole } from '../background/auth/types'
+import type { SessionUser, UserRole, UserTheme } from '../background/auth/types'
+import { isScriptRowTextMode, type ScriptRowTextMode } from '../background/scriptExcerptPreference'
 import { isValidUserRole } from '../background/auth/roles'
 import { normalizeScriptCps } from '../background/scriptReadingTime'
 
@@ -27,7 +28,8 @@ function publicUser(user: SessionUser) {
 		displayName: user.displayName,
 		role: user.role,
 		scriptCps: user.scriptCps ?? null,
-		showPartScriptExcerpt: user.showPartScriptExcerpt ?? null
+		scriptRowTextMode: user.scriptRowTextMode ?? null,
+		theme: user.theme ?? null
 	}
 }
 
@@ -133,7 +135,8 @@ export function registerAuthRoutes(app: Application): void {
 		}
 		const body = req.body as {
 			scriptCps?: number | null
-			showPartScriptExcerpt?: boolean | null
+			scriptRowTextMode?: ScriptRowTextMode | null
+			theme?: UserTheme | null
 		}
 		if (body.scriptCps !== undefined && body.scriptCps !== null) {
 			if (typeof body.scriptCps !== 'number' || !Number.isFinite(body.scriptCps)) {
@@ -147,18 +150,28 @@ export function registerAuthRoutes(app: Application): void {
 			}
 		}
 		if (
-			body.showPartScriptExcerpt !== undefined &&
-			body.showPartScriptExcerpt !== null &&
-			typeof body.showPartScriptExcerpt !== 'boolean'
+			body.scriptRowTextMode !== undefined &&
+			body.scriptRowTextMode !== null &&
+			!isScriptRowTextMode(body.scriptRowTextMode)
 		) {
-			sendJson(res, 400, { error: 'showPartScriptExcerpt must be a boolean or null' })
+			sendJson(res, 400, { error: "scriptRowTextMode must be 'none', 'excerpt', 'full', or null" })
+			return
+		}
+		if (
+			body.theme !== undefined &&
+			body.theme !== null &&
+			body.theme !== 'dark' &&
+			body.theme !== 'light'
+		) {
+			sendJson(res, 400, { error: "theme must be 'dark', 'light', or null" })
 			return
 		}
 
 		const updated = updateUserProfile(user.id, {
 			scriptCps: body.scriptCps === undefined ? undefined : body.scriptCps,
-			showPartScriptExcerpt:
-				body.showPartScriptExcerpt === undefined ? undefined : body.showPartScriptExcerpt
+			scriptRowTextMode:
+				body.scriptRowTextMode === undefined ? undefined : body.scriptRowTextMode,
+			theme: body.theme === undefined ? undefined : body.theme
 		})
 		if (!updated) {
 			sendJson(res, 400, { error: 'Invalid profile update' })
@@ -197,7 +210,7 @@ export function registerAuthRoutes(app: Application): void {
 			return
 		}
 		if (!isValidUserRole(body.role)) {
-			sendJson(res, 400, { error: 'role must be viewer, editor, tech_admin, or admin' })
+			sendJson(res, 400, { error: 'role must be viewer, editor, or admin' })
 			return
 		}
 
@@ -238,7 +251,7 @@ export function registerAuthRoutes(app: Application): void {
 			active?: boolean
 		}
 		if (body.role !== undefined && !isValidUserRole(body.role)) {
-			sendJson(res, 400, { error: 'role must be viewer, editor, tech_admin, or admin' })
+			sendJson(res, 400, { error: 'role must be viewer, editor, or admin' })
 			return
 		}
 		if (body.active !== undefined && typeof body.active !== 'boolean') {

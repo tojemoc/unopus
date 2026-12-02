@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
 	applyThemeToDocument,
 	getToggledTheme,
@@ -6,6 +6,8 @@ import {
 	resolveTheme,
 	type ThemeMode
 } from './theme'
+import { useAppDispatch, useAppSelector } from '~/store/app'
+import { updateMyProfile } from '~/store/auth'
 
 type ThemeContextValue = {
 	theme: ThemeMode
@@ -16,26 +18,44 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+	const dispatch = useAppDispatch()
+	const userId = useAppSelector((s) => s.auth.user?.id)
+	const accountTheme = useAppSelector((s) => s.auth.user?.theme)
 	const [theme, setThemeState] = useState<ThemeMode>(() => resolveTheme())
 
 	useEffect(() => {
 		applyThemeToDocument(theme)
 	}, [theme])
 
+	// The account theme is the source of truth once known — it follows the user
+	// across browsers. localStorage stays as the pre-login flash-free cache.
+	useEffect(() => {
+		if (accountTheme === 'dark' || accountTheme === 'light') {
+			persistThemePreference(accountTheme)
+			setThemeState(accountTheme)
+		}
+	}, [accountTheme])
+
+	// Serialize account saves: responses arrive in request order, so a slower
+	// older save can never overwrite a newer selection in the account or UI.
+	const saveChain = useRef<Promise<unknown>>(Promise.resolve())
+	const queueThemeSave = (next: ThemeMode) => {
+		persistThemePreference(next)
+		setThemeState(next)
+		if (!userId) return
+		saveChain.current = saveChain.current
+			.then(() => dispatch(updateMyProfile({ theme: next })).unwrap())
+			.catch(() => undefined)
+	}
+
 	const value = useMemo(
 		() => ({
 			theme,
-			setTheme: (next: ThemeMode) => {
-				persistThemePreference(next)
-				setThemeState(next)
-			},
-			toggle: () => {
-				const next = getToggledTheme(theme)
-				persistThemePreference(next)
-				setThemeState(next)
-			}
+			setTheme: queueThemeSave,
+			toggle: () => queueThemeSave(getToggledTheme(theme))
 		}),
-		[theme]
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[theme, userId, dispatch]
 	)
 
 	return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

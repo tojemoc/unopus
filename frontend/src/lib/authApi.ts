@@ -1,4 +1,10 @@
-export type UserRole = 'viewer' | 'editor' | 'tech_admin' | 'admin'
+import { reauthenticateSocket } from './socket'
+
+export type UserRole = 'viewer' | 'editor' | 'admin'
+
+export type ScriptRowTextMode = 'none' | 'excerpt' | 'full'
+
+export type UserTheme = 'dark' | 'light'
 
 export interface AuthUser {
 	id: string
@@ -8,9 +14,12 @@ export interface AuthUser {
 	active?: boolean
 	/** Personal script CPS; null = use site default from ApplicationSettings. */
 	scriptCps?: number | null
-	/** Personal script excerpt preference; null = use site default (built-in ON). */
-	showPartScriptExcerpt?: boolean | null
+	/** Personal story-row script text mode; null = use site default (built-in 'excerpt'). */
+	scriptRowTextMode?: ScriptRowTextMode | null
+	/** Personal dark/light theme; null = follow browser-local default. */
+	theme?: UserTheme | null
 }
+
 
 const apiBase = import.meta.env.MODE === 'development' ? '' : ''
 
@@ -44,16 +53,21 @@ export async function login(username: string, password: string): Promise<AuthUse
 		method: 'POST',
 		body: JSON.stringify({ username, password })
 	})
+	// The socket handshakes once per connection — re-auth it so presence locks
+	// and mutations are not attributed to the previously signed-in user.
+	reauthenticateSocket()
 	return data.user
 }
 
 export async function logout(): Promise<void> {
 	await request('/api/auth/logout', { method: 'POST' })
+	reauthenticateSocket()
 }
 
 export async function updateMyProfile(payload: {
 	scriptCps?: number | null
-	showPartScriptExcerpt?: boolean | null
+	scriptRowTextMode?: ScriptRowTextMode | null
+	theme?: UserTheme | null
 }): Promise<AuthUser> {
 	const data = await request<{ user: AuthUser }>('/api/auth/me', {
 		method: 'PATCH',

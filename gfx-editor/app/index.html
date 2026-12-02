@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>360° · Grafika preview</title>
+  <link rel="stylesheet" href="/preview/style.css">
+  <script src="/preview/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/preview/"><b>360°</b><span>GRAFIKA<span class="muted">LOKÁLNE PREVIEW</span></span></a>
+    <div class="section-label">ŠABLÓNY <span id="count"></span></div>
+    <nav id="templates" aria-label="Grafické šablóny"></nav>
+    <div class="sidebar-footer"><span class="connection-dot" id="connection-dot"></span><span id="connection">Pripájam automatické obnovenie…</span></div>
+  </aside>
+  <main>
+    <header><div><div class="eyebrow">SPRÁVY / CASPARCG</div><h1 id="title">Grafika preview</h1></div><span class="resolution">1920 × 1080 <span>FHD</span></span></header>
+    <div class="viewer-toolbar">
+      <div class="background-controls">
+        <label>Pozadie <select id="background"><option value="checker">Šachovnica</option><option value="dark">Tmavé</option><option value="light">Svetlé</option><option id="background-image-option" value="image" disabled hidden>Vlastný obrázok</option></select></label>
+        <button id="choose-background" type="button">Vybrať obrázok…</button>
+        <input id="background-file" type="file" accept="image/*" hidden>
+        <button id="remove-background" type="button" hidden>Odstrániť obrázok</button>
+      </div>
+      <label class="check"><input id="guides" type="checkbox"> Bezpečná zóna 5 %</label>
+      <span id="scale" class="muted"></span>
+    </div>
+    <p id="background-status" class="background-status" role="status"></p>
+    <div id="viewport" class="viewport checker">
+      <img id="preview-background" alt="" hidden>
+      <iframe id="frame" title="Náhľad grafiky 1920 × 1080" width="1920" height="1080"></iframe>
+      <div id="safe-area" class="safe-area" hidden></div>
+    </div>
+    <div class="transport">
+      <div class="buttons"><button id="play" class="primary" disabled>▶ Play / prehrať znova</button><button id="stop" disabled>■ Stop</button><button id="update" disabled>Update</button><button id="reload">↻ Obnoviť</button></div>
+      <span id="status" role="status" aria-live="polite">Načítavam…</span>
+    </div>
+    <section class="editor">
+      <div class="editor-heading"><div><div class="eyebrow">TESTOVACIE DÁTA</div><h2>Obsah grafiky</h2></div><label class="check"><input id="auto-update" type="checkbox" checked> Aktualizovať pri písaní</label></div>
+      <form id="fields" onsubmit="return false"></form>
+      <div id="save-settings" hidden>
+        <div class="json-actions"><button id="save-template" class="primary" disabled>Uložiť nastavenia do šablóny</button></div>
+        <p id="save-description" class="hint">Zapíše trvanie, spomalenie, sklon a delay do HTML ako predvolené hodnoty. Pôvodný súbor sa zálohuje. Testovacie texty sa neukladajú.</p>
+        <p id="save-status" class="hint" role="status" aria-live="polite"></p>
+      </div>
+      <details><summary>Pokročilé dáta · JSON</summary><label class="sr-only" for="json">Dáta grafiky vo formáte JSON</label><textarea id="json" spellcheck="false" rows="7"></textarea><div class="json-actions"><button id="apply-json">Použiť JSON</button><button id="defaults">Obnoviť vzorové dáta</button></div></details>
+      <p class="hint">Testovacie texty sa pamätajú v tomto prehliadači. Vzhľad uprav v zdrojovom HTML nižšie — po uložení sa náhľad obnoví automaticky.</p>
+    </section>
+    <footer><div><span class="eyebrow">ZDROJOVÝ SÚBOR</span><code id="source"></code></div><button id="copy-source">Kopírovať cestu</button></footer>
+    <p class="footnote">Náhľad používa pôvodné šablóny a ich Play / Stop / Update API. Pozadie a vodiace čiary sú iba pomôcky náhľadu.</p>
+  </main>
+</body>
+</html>

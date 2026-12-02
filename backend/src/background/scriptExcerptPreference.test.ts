@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { resolveShowPartScriptExcerpt } from './scriptExcerptPreference.js'
+import { resolveScriptRowTextMode } from './scriptExcerptPreference.js'
 
-describe('resolveShowPartScriptExcerpt', () => {
-	it('defaults ON when user and site are unset', () => {
-		assert.equal(resolveShowPartScriptExcerpt(undefined, undefined), true)
-		assert.equal(resolveShowPartScriptExcerpt(null, null), true)
+describe('resolveScriptRowTextMode', () => {
+	it("defaults to 'excerpt' when user and site are unset", () => {
+		assert.equal(resolveScriptRowTextMode(undefined, undefined), 'excerpt')
+		assert.equal(resolveScriptRowTextMode(null, null), 'excerpt')
 	})
 
 	it('uses site setting as default when user has no override', () => {
-		assert.equal(resolveShowPartScriptExcerpt(null, true), true)
-		assert.equal(resolveShowPartScriptExcerpt(undefined, false), false)
+		assert.equal(resolveScriptRowTextMode(null, true), 'excerpt')
+		assert.equal(resolveScriptRowTextMode(undefined, false), 'none')
 	})
 
-	it('lets the account toggle OFF (or ON) over the site default', () => {
-		assert.equal(resolveShowPartScriptExcerpt(false, true), false)
-		assert.equal(resolveShowPartScriptExcerpt(true, false), true)
+	it('lets the account mode win over the site default', () => {
+		assert.equal(resolveScriptRowTextMode('none', true), 'none')
+		assert.equal(resolveScriptRowTextMode('excerpt', false), 'excerpt')
+		assert.equal(resolveScriptRowTextMode('full', false), 'full')
+		assert.equal(resolveScriptRowTextMode('full', true), 'full')
 	})
 })

@@ -1,6 +1,6 @@
 import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
-	generateConfiguredDailyRundownIfNeeded,
+	generateConfiguredDailyRundownRangeIfNeeded,
 	getDailyGeneratedDate,
 	reconcileForeignTimezoneInProgress
 } from './api/dailyGeneration'
@@ -39,15 +39,18 @@ export function startDailyTemplateScheduler(): void {
 				reconcileForeignTimezoneInProgress(templateId, timezone)
 			}
 
-			const generation = await generateConfiguredDailyRundownIfNeeded({ settings })
-			if (generation?.created && generation.rundownId) {
-				console.info('Daily template scheduler generated rundown', {
-					dailyTemplateRundownId: templateId,
-					generatedDate: generation.generatedDate,
-					rundownId: generation.rundownId,
-					attemptId: generation.attemptId,
-					idempotencyKey: generation.idempotencyKey
-				})
+			const generations = await generateConfiguredDailyRundownRangeIfNeeded({ settings })
+			for (const entry of generations ?? []) {
+				const generation = entry.result
+				if (generation?.created && generation.rundownId) {
+					console.info('Daily template scheduler generated rundown', {
+						dailyTemplateRundownId: templateId,
+						generatedDate: generation.generatedDate,
+						rundownId: generation.rundownId,
+						attemptId: generation.attemptId,
+						idempotencyKey: generation.idempotencyKey
+					})
+				}
 			}
 		} catch (error) {
 			if (!settings) {

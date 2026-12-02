@@ -207,8 +207,9 @@ export interface TypeManifest {
 	/** Show this type on segment/part creation toolbars */
 	showInToolbar?: boolean
 	/**
-	 * When true, this piece type is tech-only: hidden from Viewer/Editor toolbars
-	 * and script cues unless the user is Tech Admin or Admin.
+	 * Legacy flag on tech piece types (Cam, WIPE, …). Visibility is no longer
+	 * role-gated; it only forces the type into the toolbar regardless of any
+	 * stale showInToolbar:false left in the DB.
 	 */
 	techOnly?: boolean
 	/**
@@ -370,6 +371,18 @@ export interface ApplicationSettings {
 	 * IANA timezone for daily clone date/time (default `Europe/Bratislava`).
 	 */
 	dailyCloneTimezone?: string
+	/**
+	 * Days before today to keep generated from the daily template (backfill, 0–30).
+	 * Missing past days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyClonePastDays?: number
+	/**
+	 * Days after today to pre-generate from the daily template (0–30).
+	 * Future days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyCloneAheadDays?: number
 	/**
 	 * Default characters-per-second for script reading-time estimates.
 	 * Users can override with a personal CPS on their account (null = use this default).

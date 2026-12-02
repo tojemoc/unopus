@@ -7,17 +7,21 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      secrets:
+        - demo_assets_token
     environment:
       - PORT=3010
       - DATA_DIR=/app/data
       - NODE_ENV=production
-      # Same-origin GFX preview (HTML templates with query-param payload).
+      # Same-origin GFX preview. The image bundles the editor at /preview plus pinned templates.
       - PREVIEW_BASE_URL=/demo-assets
       # Required for HTTP-only deployments; set SESSION_COOKIE_SECURE=false explicitly.
       # - SESSION_COOKIE_SECURE=false
       # Ingest media root — mount your NAS share so clips + gfx-templates are visible.
       # - INGEST_MEDIA_ROOT=/app/ingest
-      # Optional: bind-mount full sofie-demo-assets (or hand-copied HTML) instead of copying to ingest.
+      # Optional: use a host sofie-demo-assets checkout instead of the image's pinned templates.
+      # - DEMO_ASSETS_ROOT=/app/demo-assets
+      # Optional: override template lookup for piece previews only (does not change /preview).
       # - GFX_TEMPLATES_ROOT=/app/gfx-templates
     ports:
       - '3010:3010'
@@ -25,6 +29,14 @@ services:
       - ./data:/app/data
       # NAS ingest share (clips/, gfx-templates/, loops/, …):
       # - /mnt/nas/ingest:/app/ingest:ro
-      # Sofie demo GFX templates (alternative to {ingest}/gfx-templates/):
-      # - /mnt/nas/sofie-demo-assets:/app/gfx-templates:ro
+      # Host sofie-demo-assets checkout for DEMO_ASSETS_ROOT (rw if editor saves should persist):
+      # - /mnt/nas/sofie-demo-assets:/app/demo-assets
+      # Template-only root for GFX_TEMPLATES_ROOT:
+      # - /mnt/nas/sofie-demo-template:/app/gfx-templates:ro
     restart: unless-stopped
+
+# Read token for private tojemoc/sofie-demo-assets when building locally:
+#   DEMO_ASSETS_READ_TOKEN=… docker compose build
+secrets:
+  demo_assets_token:
+    environment: DEMO_ASSETS_READ_TOKEN

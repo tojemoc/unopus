@@ -3,7 +3,8 @@ import { db } from '../db'
 import { v4 as uuid } from 'uuid'
 import { hashPassword, verifyPassword } from './password'
 import { normalizeScriptCps } from '../scriptReadingTime'
-import type { AuthUser, SessionUser, UserRole } from './types'
+import type { AuthUser, SessionUser, UserRole, UserTheme } from './types'
+import { isScriptRowTextMode, type ScriptRowTextMode } from '../scriptExcerptPreference'
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000
 const SESSION_COOKIE = 'duopus_session'
@@ -16,8 +17,10 @@ interface UserRow {
 	role: UserRole
 	active: number
 	script_cps?: number | null
-	/** 1/0/null — null means follow site default. */
-	show_part_script_excerpt?: number | null
+	/** 'none' | 'excerpt' | 'full' | null — null means follow site default. */
+	script_row_text_mode?: string | null
+	/** 'dark' | 'light' | null — null means follow the browser-local default. */
+	theme?: string | null
 }
 
 interface SessionRow {
@@ -26,45 +29,40 @@ interface SessionRow {
 	expires_at: number
 }
 
-const USER_SELECT = `SELECT id, username, password_hash, display_name, role, active, script_cps, show_part_script_excerpt FROM users`
+const USER_SELECT = `SELECT id, username, password_hash, display_name, role, active, script_cps, script_row_text_mode, theme FROM users`
 
 /**
- * Add script_cps column to users table if missing (migration).
+ * Rebuild the users table when it predates the v2 schema:
+ * role CHECK without 'tech_admin' (tech admins become editors),
+ * script_row_text_mode TEXT (derived from the old show_part_script_excerpt flag),
+ * and a theme column. SQLite cannot ALTER CHECK constraints, hence the rebuild.
  */
-function migrateUsersScriptCpsColumn(): void {
+function migrateUsersTableV2(): void {
 	const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>
-	if (columns.some((column) => column.name === 'script_cps')) {
-		return
-	}
-	db.exec(`ALTER TABLE users ADD COLUMN script_cps REAL`)
-}
-
-/**
- * Add show_part_script_excerpt column to users table if missing (migration).
- */
-function migrateUsersShowPartScriptExcerptColumn(): void {
-	const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>
-	if (columns.some((column) => column.name === 'show_part_script_excerpt')) {
-		return
-	}
-	db.exec(`ALTER TABLE users ADD COLUMN show_part_script_excerpt INTEGER`)
-}
-
-/**
- * Widen users.role CHECK to include viewer + tech_admin (SQLite cannot ALTER CHECK).
- */
-function migrateUsersRoleConstraint(): void {
+	const columnNames = new Set(columns.map((column) => column.name))
 	const tableSql = db
 		.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'`)
 		.get() as { sql?: string } | undefined
 	const createSql = tableSql?.sql ?? ''
-	if (createSql.includes("'viewer'") && createSql.includes("'tech_admin'")) {
+
+	const needsRebuild =
+		createSql.includes("'tech_admin'") ||
+		!columnNames.has('script_row_text_mode') ||
+		!columnNames.has('theme')
+	if (!needsRebuild) {
 		return
 	}
 
-	const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>
-	const hasScriptCps = columns.some((column) => column.name === 'script_cps')
-	const hasExcerpt = columns.some((column) => column.name === 'show_part_script_excerpt')
+	const hasScriptCps = columnNames.has('script_cps')
+	const hasExcerpt = columnNames.has('show_part_script_excerpt')
+	const hasTextMode = columnNames.has('script_row_text_mode')
+	const hasTheme = columnNames.has('theme')
+
+	const textModeExpr = hasTextMode
+		? 'script_row_text_mode'
+		: hasExcerpt
+			? `CASE show_part_script_excerpt WHEN 1 THEN 'excerpt' WHEN 0 THEN 'none' ELSE NULL END`
+			: 'NULL'
 
 	db.exec(`
 		BEGIN;
@@ -73,15 +71,19 @@ function migrateUsersRoleConstraint(): void {
 			username TEXT NOT NULL UNIQUE,
 			password_hash TEXT NOT NULL,
 			display_name TEXT NOT NULL,
-			role TEXT NOT NULL CHECK(role IN ('viewer', 'editor', 'tech_admin', 'admin')),
+			role TEXT NOT NULL CHECK(role IN ('viewer', 'editor', 'admin')),
 			active INTEGER NOT NULL DEFAULT 1,
 			script_cps REAL,
-			show_part_script_excerpt INTEGER
+			script_row_text_mode TEXT,
+			theme TEXT
 		);
-		INSERT INTO users_new (id, username, password_hash, display_name, role, active, script_cps, show_part_script_excerpt)
-		SELECT id, username, password_hash, display_name, role, active,
+		INSERT INTO users_new (id, username, password_hash, display_name, role, active, script_cps, script_row_text_mode, theme)
+		SELECT id, username, password_hash, display_name,
+			CASE WHEN role = 'tech_admin' THEN 'editor' ELSE role END,
+			active,
 			${hasScriptCps ? 'script_cps' : 'NULL'},
-			${hasExcerpt ? 'show_part_script_excerpt' : 'NULL'}
+			${textModeExpr},
+			${hasTheme ? 'theme' : 'NULL'}
 		FROM users;
 		CREATE TABLE sessions_new (
 			id TEXT PRIMARY KEY,
@@ -109,7 +111,6 @@ function migrateUsersRoleConstraint(): void {
  * Convert database user row to AuthUser object.
  */
 function rowToUser(row: UserRow): AuthUser {
-	const excerpt = row.show_part_script_excerpt
 	return {
 		id: row.id,
 		username: row.username,
@@ -117,7 +118,8 @@ function rowToUser(row: UserRow): AuthUser {
 		role: row.role,
 		active: row.active === 1,
 		scriptCps: row.script_cps ?? null,
-		showPartScriptExcerpt: excerpt === 1 ? true : excerpt === 0 ? false : null
+		scriptRowTextMode: isScriptRowTextMode(row.script_row_text_mode) ? row.script_row_text_mode : null,
+		theme: row.theme === 'dark' || row.theme === 'light' ? row.theme : null
 	}
 }
 
@@ -131,8 +133,11 @@ export function initAuthTables(): void {
 			username TEXT NOT NULL UNIQUE,
 			password_hash TEXT NOT NULL,
 			display_name TEXT NOT NULL,
-			role TEXT NOT NULL CHECK(role IN ('viewer', 'editor', 'tech_admin', 'admin')),
-			active INTEGER NOT NULL DEFAULT 1
+			role TEXT NOT NULL CHECK(role IN ('viewer', 'editor', 'admin')),
+			active INTEGER NOT NULL DEFAULT 1,
+			script_cps REAL,
+			script_row_text_mode TEXT,
+			theme TEXT
 		);
 	`)
 
@@ -156,9 +161,7 @@ export function initAuthTables(): void {
 		);
 	`)
 
-	migrateUsersScriptCpsColumn()
-	migrateUsersShowPartScriptExcerptColumn()
-	migrateUsersRoleConstraint()
+	migrateUsersTableV2()
 
 	const countRow = db.prepare(`SELECT COUNT(*) AS count FROM users`).get() as { count: number }
 	if (countRow.count === 0) {
@@ -257,7 +260,7 @@ export function getUserFromSession(sessionId: string | undefined): SessionUser |
 	const row = db
 		.prepare(
 			`
-			SELECT u.id, u.username, u.display_name, u.role, u.active, u.script_cps, u.show_part_script_excerpt, s.expires_at
+			SELECT u.id, u.username, u.display_name, u.role, u.active, u.script_cps, u.script_row_text_mode, u.theme, s.expires_at
 			FROM sessions s
 			JOIN users u ON u.id = s.user_id
 			WHERE s.id = ? AND s.expires_at >= ? AND u.active = 1
@@ -279,7 +282,8 @@ export function getUserFromSession(sessionId: string | undefined): SessionUser |
 		role: row.role,
 		active: row.active,
 		script_cps: row.script_cps,
-		show_part_script_excerpt: row.show_part_script_excerpt
+		script_row_text_mode: row.script_row_text_mode,
+		theme: row.theme
 	})
 }
 
@@ -421,7 +425,11 @@ export function createUser(payload: {
  */
 export function updateUserProfile(
 	userId: string,
-	updates: { scriptCps?: number | null; showPartScriptExcerpt?: boolean | null }
+	updates: {
+		scriptCps?: number | null
+		scriptRowTextMode?: ScriptRowTextMode | null
+		theme?: UserTheme | null
+	}
 ): AuthUser | null {
 	const existing = db.prepare(`${USER_SELECT} WHERE id = ?`).get(userId) as UserRow | undefined
 	if (!existing) {
@@ -443,22 +451,27 @@ export function updateUserProfile(
 		}
 	}
 
-	let showPartScriptExcerpt = existing.show_part_script_excerpt ?? null
-	if (updates.showPartScriptExcerpt !== undefined) {
-		if (updates.showPartScriptExcerpt === null) {
-			showPartScriptExcerpt = null
-		} else if (updates.showPartScriptExcerpt === true) {
-			showPartScriptExcerpt = 1
-		} else if (updates.showPartScriptExcerpt === false) {
-			showPartScriptExcerpt = 0
+	let scriptRowTextMode: string | null = existing.script_row_text_mode ?? null
+	if (updates.scriptRowTextMode !== undefined) {
+		if (updates.scriptRowTextMode === null || isScriptRowTextMode(updates.scriptRowTextMode)) {
+			scriptRowTextMode = updates.scriptRowTextMode
+		} else {
+			return null
+		}
+	}
+
+	let theme: string | null = existing.theme ?? null
+	if (updates.theme !== undefined) {
+		if (updates.theme === null || updates.theme === 'dark' || updates.theme === 'light') {
+			theme = updates.theme
 		} else {
 			return null
 		}
 	}
 
 	db.prepare(
-		`UPDATE users SET script_cps = ?, show_part_script_excerpt = ? WHERE id = ?`
-	).run(scriptCps, showPartScriptExcerpt, userId)
+		`UPDATE users SET script_cps = ?, script_row_text_mode = ?, theme = ? WHERE id = ?`
+	).run(scriptCps, scriptRowTextMode, theme, userId)
 
 	return rowToUser(
 		db.prepare(`${USER_SELECT} WHERE id = ?`).get(userId) as unknown as UserRow

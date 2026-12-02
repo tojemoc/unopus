@@ -207,10 +207,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								<Form.Text className="text-muted">
-									URL of the demo-assets graphics editor (<code>npm run preview</code> in
-									sofie-demo-assets, default port 8080). Shown in the GFX preview panel's Editor
-									tab — the piece's template and data are deep-linked into it. Overrides{' '}
-									<code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
+									Optional external graphics editor URL. Leave empty to use the bundled
+									same-origin editor at <code>/preview</code> when templates are available. Shown in
+									the GFX preview panel's Editor tab — the piece's template and data are deep-linked
+									into it. Overrides <code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -350,6 +350,60 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 								/>
 								<Form.Text className="text-muted">
 									IANA timezone (default <code>Europe/Bratislava</code>).
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
+				<form.Field
+					name="dailyClonePastDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyClonePastDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Backfill: keep this many days before today generated (0–30, default 0).
+									Missing past days are cloned on any scheduler tick.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
+				<form.Field
+					name="dailyCloneAheadDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyCloneAheadDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Ahead: pre-generate this many days after today (0–30, default 0).
+									Future days are cloned on any scheduler tick.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />

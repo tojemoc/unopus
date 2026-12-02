@@ -5,6 +5,7 @@ import {
 	hasDailyCloneTimePassed,
 	isValidDailyCloneTime,
 	isValidIanaTimeZone,
+	offsetDateString,
 	retimeTimestampToDate
 } from './dailyGenerationTime.js'
 
@@ -131,5 +132,27 @@ describe('retimeTimestampToDate', () => {
 		const out = retimeTimestampToDate(src, '2026-10-25', TZ)
 		// resolves to the CET occurrence: 02:30 CET = 01:30Z
 		assert.equal(new Date(out).toISOString(), '2026-10-25T01:30:00.000Z')
+	})
+})
+
+describe('offsetDateString', () => {
+	it('shifts within the month', () => {
+		assert.equal(offsetDateString('2026-12-02', 1), '2026-12-03')
+		assert.equal(offsetDateString('2026-12-02', -1), '2026-12-01')
+	})
+
+	it('crosses month and year boundaries', () => {
+		assert.equal(offsetDateString('2026-01-01', -1), '2025-12-31')
+		assert.equal(offsetDateString('2026-12-31', 2), '2027-01-02')
+	})
+
+	it('handles leap years', () => {
+		assert.equal(offsetDateString('2024-02-28', 1), '2024-02-29')
+		assert.equal(offsetDateString('2024-03-01', -1), '2024-02-29')
+		assert.equal(offsetDateString('2026-02-28', 1), '2026-03-01')
+	})
+
+	it('zero offset is identity', () => {
+		assert.equal(offsetDateString('2026-06-15', 0), '2026-06-15')
 	})
 })

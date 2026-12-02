@@ -193,8 +193,8 @@ let repoRootCache: { env: string | undefined; root: string | undefined } | undef
 
 /**
  * The sofie-demo-assets checkout — source of the real Caspar `template/gfx/*.html`
- * and the standalone `/preview/` GFX editor. `DEMO_ASSETS_ROOT` env wins;
- * otherwise the megarepo sibling (`sofie/rundown-editor` nested as `sofie/demo-assets`).
+ * and fonts. `DEMO_ASSETS_ROOT` env wins; otherwise the megarepo sibling
+ * (`sofie/rundown-editor` nested as `sofie/demo-assets`).
  * Returns undefined when no checkout with a `template/` dir is present.
  */
 export function getDemoAssetsRepoRoot(): string | undefined {
@@ -224,24 +224,18 @@ export function getDemoAssetsRepoRoot(): string | undefined {
 }
 
 /**
- * The GFX editor is only available when the checkout also ships its
- * `preview/` app — `template/gfx` alone means templates can resolve but
- * there is no editor to mount or deep-link.
+ * The GFX editor committed in this repository (`gfx-editor/`). It is app code,
+ * unlike the Caspar templates it edits, which stay in sofie-demo-assets.
  */
-export function getGfxEditorCheckout(): string | undefined {
-	const root = getDemoAssetsRepoRoot()
-	return root && fsSync.existsSync(path.join(root, 'preview', 'index.html')) ? root : undefined
+export function getGfxEditorRoot(): string | undefined {
+	// backend/(src|dist)/background/media.* → repository root
+	const root = path.resolve(__dirname, '../../../gfx-editor')
+	return fsSync.existsSync(path.join(root, 'app', 'index.html')) ? root : undefined
 }
 
-/**
- * The editor's settings API needs the checkout's `scripts/template-settings.mjs`
- * — a checkout can have the preview app but no settings persistence. Reported
- * separately so such a checkout still serves `/preview` and template previews.
- */
-export function hasGfxEditorSettings(checkout: string | undefined): boolean {
-	return Boolean(
-		checkout && fsSync.existsSync(path.join(checkout, 'scripts', 'template-settings.mjs'))
-	)
+/** The editor's settings API is available when its persistence module shipped. */
+export function hasGfxEditorSettings(editorRoot: string | undefined): boolean {
+	return Boolean(editorRoot && fsSync.existsSync(path.join(editorRoot, 'server', 'template-settings.mjs')))
 }
 
 /**
@@ -334,45 +328,67 @@ function readRundownExpectedStartTimeSync(rundownId: string): number | undefined
 	}
 }
 
-/** Format a Date as the NAS daily clips folder name `yy-mm-dd` (local time). */
-function formatBroadcastDay(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0')
-	const mm = String(date.getMonth() + 1).padStart(2, '0')
-	const dd = String(date.getDate()).padStart(2, '0')
-	return `${yy}-${mm}-${dd}`
+/** NAS project ordering folder inside `<yy>_PROJEKTY` — fixed per show. */
+const NAS_PROJECT_FOLDER = '016_Spravy_360s'
+/**
+ * Broadcast-day folders follow the studio timezone regardless of host TZ, so
+ * the rundown editor and the NAS-side folder cron agree on the day boundary.
+ * Must match TZ in scripts/create-daily-clips-folder.sh.
+ */
+export const BROADCAST_DAY_TIMEZONE = 'Europe/Bratislava'
+const broadcastDayParts = new Intl.DateTimeFormat('en-CA', {
+	timeZone: BROADCAST_DAY_TIMEZONE,
+	year: 'numeric',
+	month: '2-digit',
+	day: '2-digit'
+})
+
+/**
+ * Format a Date as the NAS daily clips path `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>`
+ * (studio timezone). Piece payloads embed this full tree-relative path, so any
+ * day's rundown can resolve its clips as long as the tree is reachable — no
+ * per-day path rewriting.
+ */
+function formatBroadcastDayPath(date: Date): string {
+	const parts: Record<string, string> = {}
+	for (const part of broadcastDayParts.formatToParts(date)) {
+		parts[part.type] = part.value
+	}
+	const yy = parts.year.slice(-2)
+	return path.posix.join(`${yy}_PROJEKTY`, NAS_PROJECT_FOLDER, `${parts.month}${parts.day}`)
 }
 
 /**
- * Broadcast day folder (`yy-mm-dd`) for a rundown — its `expectedStartTime`,
- * or today when unset/lookup fails. Generated segment, never user input.
+ * Broadcast day clips path (`<yy>_PROJEKTY/016_Spravy_360s/<MMDD>`) for a rundown —
+ * its `expectedStartTime`, or today when unset/lookup fails.
+ * Generated segment, never user input.
  */
-function getRundownBroadcastDay(rundownId: string): string {
+function getRundownBroadcastDayPath(rundownId: string): string {
 	const expectedStart = readRundownExpectedStartTimeSync(rundownId)
-	return formatBroadcastDay(expectedStart !== undefined ? new Date(expectedStart) : new Date())
+	return formatBroadcastDayPath(expectedStart !== undefined ? new Date(expectedStart) : new Date())
 }
 
 /**
  * Get the absolute path to the media folder for a rundown.
- * `clips` lives in a per-day NAS folder `clips/<yy-mm-dd>/` (created by
- * scripts/create-daily-clips-folder.sh — the mount may be read-only here);
- * other subdirs (loops/wipes/assets) stay flat.
+ * `clips` lives in the NAS project tree `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>/`
+ * (created by scripts/create-daily-clips-folder.sh — the mount may be read-only
+ * here); other subdirs (loops/wipes/assets) stay flat.
  */
 function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
-	const baseDir = resolveIngestSubdir(subdir)
 	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
-		return path.join(baseDir, getRundownBroadcastDay(rundownId))
+		return path.join(getIngestMediaRoot(), getRundownBroadcastDayPath(rundownId))
 	}
-	return baseDir
+	return resolveIngestSubdir(subdir)
 }
 
 /**
  * Get the relative media folder path (sanitized subdirectory name,
- * plus `yy-mm-dd` for the daily clips folder).
+ * or the project-tree clips path for the daily clips folder).
  */
 function getRelativeRundownMediaFolder(rundownId: string, subdir: string): string {
 	const safeSubdir = subdir.replace(/[/\\]/g, '')
 	if (safeSubdir === DEFAULT_SUBDIR) {
-		return path.posix.join(safeSubdir, getRundownBroadcastDay(rundownId))
+		return getRundownBroadcastDayPath(rundownId)
 	}
 	return safeSubdir
 }

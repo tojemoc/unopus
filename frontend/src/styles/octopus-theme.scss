@@ -472,7 +472,7 @@
 	}
 
 	.col-title {
-		font-size: 0.8rem;
+		font-size: 1.05rem;
 		color: var(--re-text);
 		overflow: hidden;
 		display: flex;
@@ -499,6 +499,14 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.story-row__script--full {
+		white-space: pre-wrap;
+		overflow: visible;
+		text-overflow: unset;
+		font-size: 0.78rem;
+		line-height: 1.35;
 	}
 
 	.col-meta {
@@ -534,7 +542,7 @@
 		gap: 0.35rem;
 		text-align: right;
 		font-family: var(--re-font-mono);
-		font-size: 0.82rem;
+		font-size: 1.05rem;
 		font-weight: 600;
 		color: var(--re-text);
 		min-width: 0;
@@ -551,7 +559,7 @@
 		background: transparent;
 		color: var(--re-text-muted);
 		border-radius: var(--re-radius-sm);
-		font-size: 0.58rem;
+		font-size: 0.72rem;
 		font-weight: 800;
 		letter-spacing: 0.04em;
 		line-height: 1;

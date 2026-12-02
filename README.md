@@ -124,7 +124,8 @@ Preview iframes load **HTML template files** from the same host as the editor �
 |----------|--------|--------|
 | 1 | `GFX_TEMPLATES_ROOT` env | Docker bind-mount `sofie-demo-template/` (with `gfx/*.html`) |
 | 2 | `{INGEST_MEDIA_ROOT}/gfx-templates/` | Copy templates onto the NAS ingest share |
-| 3 | Bundled `demo-assets/` | Shipped in the Docker image / frontend build |
+| 3 | sofie-demo-assets `template/` | Pinned payload bundled in Docker, or megarepo sibling/`DEMO_ASSETS_ROOT` |
+| 4 | Bundled `demo-assets/` stubs | Shipped in the Docker image / frontend build |
 
 Example NAS / Caspar deploy layout (mount the **template-path** root, not `gfx/` alone):
 
@@ -150,11 +151,17 @@ Legacy stub layout (still supported):
 environment:
   - PREVIEW_BASE_URL=/demo-assets
   - INGEST_MEDIA_ROOT=/app/ingest
-  # - GFX_TEMPLATES_ROOT=/app/gfx-templates   # mount sofie-demo-template/ here
+  # - DEMO_ASSETS_ROOT=/app/demo-assets       # host sofie-demo-assets checkout
+  # - GFX_TEMPLATES_ROOT=/app/gfx-templates   # template-only piece-preview override
 volumes:
   - /mnt/nas/ingest:/app/ingest:ro
+  # - /mnt/nas/sofie-demo-assets:/app/demo-assets
   # - /mnt/nas/sofie-demo-template:/app/gfx-templates:ro
 ```
+
+The graphics editor is committed in `gfx-editor/` and served by the backend at `/preview` on the same port — no second container or process. The Docker image also bundles a pinned, commit-verified `template/` + fonts payload from `sofie-demo-assets`; `DEMO_ASSETS_ROOT` can point at a host checkout instead (mount it read-write if editor saves should persist).
+
+`sofie-demo-assets` is private, so Docker builds need a read token. Release CI reads the `DEMO_ASSETS_READ_TOKEN` repository secret as a BuildKit secret (never written to the image); local builds use `DEMO_ASSETS_READ_TOKEN=… docker compose build`. The resulting image contains the private templates — keep the GHCR package private if those assets must not be public.
 
 Override per install in **Settings → Connection → GFX preview base URL** only when templates live on another host (absolute `https://…` URL).
 
@@ -186,7 +193,7 @@ location /socket.io/ {
 
 Alternatively, proxy all traffic to the Node backend (`yarn start` on port 3010) and skip serving `dist` from nginx.
 
-For **full-fidelity** previews during template development, run `yarn serve` from [sofie-demo-assets](https://github.com/tojemoc/sofie-demo-assets) and set the preview base URL to that host (e.g. `http://192.168.1.115:8080`). That dev server uses `{template}/index.html?…` query params, not the Caspar flat `gfx/*.html` bridge.
+For template development, point `DEMO_ASSETS_ROOT` at a writable [sofie-demo-assets](https://github.com/tojemoc/sofie-demo-assets) checkout and open `/preview` on the Rundown Editor host. Template edits reload the editor preview automatically; animation defaults saved in the editor are written back to that checkout with backups.
 
 Pieces exported to Sofie use:
 
