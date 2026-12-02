@@ -42,7 +42,7 @@ ENV DEMO_ASSETS_ROOT=/app/demo-assets-checkout
 # Build the app
 RUN yarn build
 
-RUN mkdir /app/data && chown -R node:node /app/data /app/demo-assets-checkout
+RUN mkdir -p /app/data /app/ingest && chown -R node:node /app/data /app/ingest /app/demo-assets-checkout
 
 USER node
 

@@ -778,6 +778,8 @@ function resolveWipeCutPointMsForExport(payload: Piece['payload'] | undefined): 
 }
 
 const EXPORT_CLIP_PAYLOAD_KEYS = ['fileName', 'iluFile'] as const
+/** Overall ceiling for export-time media probes (includes the fs.stat before ffprobe). */
+const EXPORT_PROBE_TIMEOUT_MS = 8_000
 
 /**
  * Export the probed source length, never a stale payload copy. NAS media is the
@@ -798,7 +800,15 @@ export async function mutatePieceForExportWithProbedSourceDuration(
 		return mutatePieceForExport(piece)
 	}
 
-	const seconds = await probeDurationSeconds(clipPath).catch(() => undefined)
+	// Bound the whole probe: a stalled NAS mount can leave fs.stat pending
+	// forever, which would otherwise block part exports from reaching Sofie.
+	const seconds = await Promise.race([
+		probeDurationSeconds(clipPath).catch(() => undefined),
+		new Promise<undefined>((resolve) => {
+			const timer = setTimeout(() => resolve(undefined), EXPORT_PROBE_TIMEOUT_MS)
+			timer.unref?.()
+		})
+	])
 	const payload = { ...(piece.payload ?? {}) }
 	if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
 		payload.sourceDuration = Math.round(seconds * 1000)

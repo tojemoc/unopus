@@ -31,6 +31,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	// across browsers. localStorage stays as the pre-login flash-free cache.
 	useEffect(() => {
 		if (accountTheme === 'dark' || accountTheme === 'light') {
+			if (latestSelectionRef.current !== null && accountTheme !== latestSelectionRef.current) {
+				return
+			}
 			persistThemePreference(accountTheme)
 			setThemeState(accountTheme)
 		}
@@ -40,10 +43,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	// older save can never overwrite a newer selection in the account or UI.
 	const saveChain = useRef<Promise<unknown>>(Promise.resolve())
 	const userIdRef = useRef(userId)
+	// The user's latest local selection. Save echoes that don't match it are
+	// stale — applying them could overwrite a newer choice when its save fails.
+	const latestSelectionRef = useRef<ThemeMode | null>(null)
 	useEffect(() => {
+		if (userIdRef.current !== userId) latestSelectionRef.current = null
 		userIdRef.current = userId
 	}, [userId])
 	const queueThemeSave = (next: ThemeMode) => {
+		latestSelectionRef.current = next
 		persistThemePreference(next)
 		setThemeState(next)
 		if (!userId) return
