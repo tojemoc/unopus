@@ -109,23 +109,23 @@ function clearSettingsIngestMediaRoot(): () => void {
 	}
 }
 
-function formatYyMmDd(date: Date): string {
+function formatClipsDayPath(date: Date): string {
 	const yy = String(date.getFullYear() % 100).padStart(2, '0')
 	const mm = String(date.getMonth() + 1).padStart(2, '0')
 	const dd = String(date.getDate()).padStart(2, '0')
-	return `${yy}-${mm}-${dd}`
+	return `${yy}_PROJEKTY/016_Spravy_360s/${mm}${dd}`
 }
 
 describe('daily clips folder', () => {
-	it('lists clips from clips/<yy-mm-dd> of the rundown expectedStartTime', async () => {
+	it('lists clips from <yy>_PROJEKTY/016_Spravy_360s/<MMDD> of the rundown expectedStartTime', async () => {
 		const restoreSettings = clearSettingsIngestMediaRoot()
 		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))
 		const rundownId = `test-rundown-${Date.now()}`
 		// 30 Nov 2025, 18:30 local time
 		const start = new Date(2025, 10, 30, 18, 30).getTime()
-		const day = formatYyMmDd(new Date(start))
-		fs.mkdirSync(path.join(ingestRoot, 'clips', day), { recursive: true })
-		fs.writeFileSync(path.join(ingestRoot, 'clips', day, 'syn1.mp4'), 'x')
+		const day = formatClipsDayPath(new Date(start))
+		fs.mkdirSync(path.join(ingestRoot, day), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, day, 'syn1.mp4'), 'x')
 		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
 			rundownId,
 			JSON.stringify({ name: 'T', sync: false, isTemplate: false, expectedStartTime: start })
@@ -134,10 +134,10 @@ describe('daily clips folder', () => {
 		process.env.INGEST_MEDIA_ROOT = ingestRoot
 		try {
 			const listing = await listRundownMedia(rundownId, 'clips')
-			assert.equal(listing.folderPath, `clips/${day}`)
+			assert.equal(listing.folderPath, day)
 			assert.deepEqual(
 				listing.files.map((f) => f.path),
-				[`clips/${day}/syn1.mp4`]
+				[`${day}/syn1.mp4`]
 			)
 			// Non-clips subdirs (loops/wipes/assets) stay flat.
 			const loops = await listRundownMedia(rundownId, 'loops')
@@ -161,7 +161,7 @@ describe('daily clips folder', () => {
 		process.env.INGEST_MEDIA_ROOT = ingestRoot
 		try {
 			const listing = await listRundownMedia('no-such-rundown', 'clips')
-			assert.equal(listing.folderPath, `clips/${formatYyMmDd(new Date())}`)
+			assert.equal(listing.folderPath, formatClipsDayPath(new Date()))
 			assert.equal(listing.folderExists, false)
 		} finally {
 			if (previousRoot === undefined) {

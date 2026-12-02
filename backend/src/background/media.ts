@@ -328,45 +328,53 @@ function readRundownExpectedStartTimeSync(rundownId: string): number | undefined
 	}
 }
 
-/** Format a Date as the NAS daily clips folder name `yy-mm-dd` (local time). */
-function formatBroadcastDay(date: Date): string {
+/** NAS project ordering folder inside `<yy>_PROJEKTY` — fixed per show. */
+const NAS_PROJECT_FOLDER = '016_Spravy_360s'
+
+/**
+ * Format a Date as the NAS daily clips path `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>`
+ * (local time). Piece payloads embed this full tree-relative path, so any day's
+ * rundown can resolve its clips as long as the tree is reachable — no per-day
+ * path rewriting.
+ */
+function formatBroadcastDayPath(date: Date): string {
 	const yy = String(date.getFullYear() % 100).padStart(2, '0')
 	const mm = String(date.getMonth() + 1).padStart(2, '0')
 	const dd = String(date.getDate()).padStart(2, '0')
-	return `${yy}-${mm}-${dd}`
+	return path.posix.join(`${yy}_PROJEKTY`, NAS_PROJECT_FOLDER, `${mm}${dd}`)
 }
 
 /**
- * Broadcast day folder (`yy-mm-dd`) for a rundown — its `expectedStartTime`,
- * or today when unset/lookup fails. Generated segment, never user input.
+ * Broadcast day clips path (`<yy>_PROJEKTY/016_Spravy_360s/<MMDD>`) for a rundown —
+ * its `expectedStartTime`, or today when unset/lookup fails.
+ * Generated segment, never user input.
  */
-function getRundownBroadcastDay(rundownId: string): string {
+function getRundownBroadcastDayPath(rundownId: string): string {
 	const expectedStart = readRundownExpectedStartTimeSync(rundownId)
-	return formatBroadcastDay(expectedStart !== undefined ? new Date(expectedStart) : new Date())
+	return formatBroadcastDayPath(expectedStart !== undefined ? new Date(expectedStart) : new Date())
 }
 
 /**
  * Get the absolute path to the media folder for a rundown.
- * `clips` lives in a per-day NAS folder `clips/<yy-mm-dd>/` (created by
- * scripts/create-daily-clips-folder.sh — the mount may be read-only here);
- * other subdirs (loops/wipes/assets) stay flat.
+ * `clips` lives in the NAS project tree `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>/`
+ * (created by scripts/create-daily-clips-folder.sh — the mount may be read-only
+ * here); other subdirs (loops/wipes/assets) stay flat.
  */
 function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
-	const baseDir = resolveIngestSubdir(subdir)
 	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
-		return path.join(baseDir, getRundownBroadcastDay(rundownId))
+		return path.join(getIngestMediaRoot(), getRundownBroadcastDayPath(rundownId))
 	}
-	return baseDir
+	return resolveIngestSubdir(subdir)
 }
 
 /**
  * Get the relative media folder path (sanitized subdirectory name,
- * plus `yy-mm-dd` for the daily clips folder).
+ * or the project-tree clips path for the daily clips folder).
  */
 function getRelativeRundownMediaFolder(rundownId: string, subdir: string): string {
 	const safeSubdir = subdir.replace(/[/\\]/g, '')
 	if (safeSubdir === DEFAULT_SUBDIR) {
-		return path.posix.join(safeSubdir, getRundownBroadcastDay(rundownId))
+		return getRundownBroadcastDayPath(rundownId)
 	}
 	return safeSubdir
 }
