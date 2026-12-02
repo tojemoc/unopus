@@ -78,6 +78,12 @@ describe('mutatePieceForExport', () => {
 		)
 
 		assert.equal(exported.attributes.sourceDuration, 6400)
+
+		const exact = await mutatePieceForExportWithProbedSourceDuration(
+			makePiece({ payload: { iluFile: 'clips/26-09-30/exact.mp4' } }),
+			async () => 6.4014
+		)
+		assert.equal(exact.attributes.sourceDuration, 6401)
 	})
 
 	it('drops stale sourceDuration when the NAS clip cannot be probed', async () => {

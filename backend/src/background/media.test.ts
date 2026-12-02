@@ -9,6 +9,7 @@ import {
 	getPreviewBaseUrl,
 	listRundownMedia,
 	pickDurationSecondsFromFfprobeJson,
+	probeRelativeMediaDurationSeconds,
 	resolveGfxTemplateRoots
 } from './media.js'
 import { readApplicationSettingsSync } from './settingsResolver.js'
@@ -175,6 +176,122 @@ describe('daily clips folder', () => {
 	})
 })
 
+
+function writeExecutable(filePath: string, contents: string): void {
+	fs.writeFileSync(filePath, contents, { mode: 0o755 })
+}
+
+function countLines(filePath: string): number {
+	if (!fs.existsSync(filePath)) return 0
+	return fs.readFileSync(filePath, 'utf8').trim().split('\n').filter(Boolean).length
+}
+
+async function waitForCondition(check: () => boolean, timeoutMs = 1500): Promise<void> {
+	const started = Date.now()
+	while (!check()) {
+		if (Date.now() - started > timeoutMs) {
+			throw new Error('Timed out waiting for test condition')
+		}
+		await new Promise((resolve) => setTimeout(resolve, 10))
+	}
+}
+
+describe('probeRelativeMediaDurationSeconds cache', () => {
+	it('does not cache ffprobe failures', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-ingest-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		fs.writeFileSync(path.join(ingestRoot, 'clip.mp4'), 'x')
+		const countFile = path.join(ingestRoot, 'count')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh\necho x >> '${countFile}'\nexit 1\n`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			assert.equal(await probeRelativeMediaDurationSeconds('clip.mp4'), undefined)
+			assert.equal(await probeRelativeMediaDurationSeconds('clip.mp4'), undefined)
+			assert.equal(countLines(countFile), 2)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
+	it('deduplicates same-stat in-flight probes and newer probes cannot be removed by older ones', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-race-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		const clipPath = path.join(ingestRoot, 'clip.mp4')
+		fs.writeFileSync(clipPath, 'x')
+		const countFile = path.join(ingestRoot, 'count')
+		const releaseFile = path.join(ingestRoot, 'release')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh
+echo x >> '${countFile}'
+n=$(wc -l < '${countFile}' | tr -d ' ')
+if [ "$n" -eq 1 ]; then
+	sleep 0.2
+else
+	i=0
+	while [ ! -f '${releaseFile}' ] && [ "$i" -lt 150 ]; do
+		sleep 0.02
+		i=$((i + 1))
+	done
+fi
+printf '%s' '{"format":{"duration":"2.345"}}'
+`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			const first = probeRelativeMediaDurationSeconds('clip.mp4')
+			await waitForCondition(() => countLines(countFile) === 1)
+
+			// Same mtime+size shares the first probe.
+			const sameFile = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 1)
+
+			// A changed file starts a second probe even while the first is running.
+			fs.writeFileSync(clipPath, 'changed-file-contents')
+			const second = probeRelativeMediaDurationSeconds('clip.mp4')
+			await waitForCondition(() => countLines(countFile) === 2)
+			const secondDuplicate = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 2)
+
+			// After the first probe settles, it must not remove the newer in-flight entry.
+			await first
+			const afterFirstSettled = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 2)
+			fs.writeFileSync(releaseFile, 'go')
+
+			assert.equal(await sameFile, 2.345)
+			assert.equal(await second, 2.345)
+			assert.equal(await secondDuplicate, 2.345)
+			assert.equal(await afterFirstSettled, 2.345)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+})
+
 describe('resolveGfxTemplateRoots', () => {
 	it('always includes bundled demo-assets as a fallback root', () => {
 		const bundled = getBundledGfxTemplatesRoot()
@@ -211,7 +328,7 @@ describe('pickDurationSecondsFromFfprobeJson', () => {
 				format: { duration: '18.04' },
 				streams: [{ codec_type: 'video', duration: '18.0' }]
 			}),
-			18
+			18.04
 		)
 	})
 

@@ -108,10 +108,21 @@ export function partUsesScriptDuration(
 }
 
 /**
- * Check if the part type can request Sofie `autoNext`.
- * ILU / DoubleBox / SJV / ŠPORT stay manual by design; SYN uses media length.
+ * Check if the part can request Sofie `autoNext`.
+ * ILU / DoubleBox / SJV / ŠPORT stay manual by design. A SYN carrying an
+ * `l3d-sjv`/`l3d-sport` marker is one of those manual reads too, not a clip AUTO.
  */
-export function partSupportsAutoNext(partType: string | undefined | null): boolean {
+export function partSupportsAutoNext(
+	partType: string | undefined | null,
+	pieceTypes?: Iterable<string> | null
+): boolean {
+	if (pieceTypes) {
+		for (const pieceType of pieceTypes) {
+			if (SCRIPT_DURATION_MARKER_PIECE_TYPES.has((pieceType ?? '').trim().toLowerCase())) {
+				return false
+			}
+		}
+	}
 	return AUTO_NEXT_PART_TYPES.has((partType ?? '').trim().toLowerCase())
 }
 

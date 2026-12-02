@@ -121,6 +121,7 @@ async function mutatePart(part: Part): Promise<MutatedPart> {
 		partType: part.partType,
 		durationMode,
 		forcedAutoNext,
+		pieceTypes: rawPieces.filter((piece) => !piece.skip).map((piece) => piece.objectType),
 		skip: part.skip,
 		float: part.float
 	})

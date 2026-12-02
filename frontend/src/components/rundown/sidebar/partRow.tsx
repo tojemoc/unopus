@@ -150,7 +150,10 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		livePart.partType,
 		partPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
 	)
-	const autoCapable = partSupportsAutoNext(livePart.partType)
+	const autoCapable = partSupportsAutoNext(
+		livePart.partType,
+		partPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
+	)
 	const effectiveDurationMode = resolveEffectiveIluDurationMode(
 		livePart.durationMode,
 		siteDurationMode

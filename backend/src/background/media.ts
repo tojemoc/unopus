@@ -401,14 +401,20 @@ const DURATION_CACHE_TTL_MS = 30 * 60 * 1000
 type DurationCacheEntry = {
 	mtime: number
 	size: number
-	durationSeconds: number | undefined
+	durationSeconds: number
 	cachedAt: number
+}
+
+type InFlightDurationProbe = {
+	mtime: number
+	size: number
+	promise: Promise<number | undefined>
 }
 
 /** Cache probed durations across listRundownMedia polls (keyed by ingest-relative path). */
 const durationSecondsCache = new Map<string, DurationCacheEntry>()
-/** In-flight probes so overlapping polls reuse the same ffprobe for a path. */
-const inFlightDurationProbes = new Map<string, Promise<number | undefined>>()
+/** In-flight probes so overlapping polls reuse the same ffprobe only for the same file stats. */
+const inFlightDurationProbes = new Map<string, InFlightDurationProbe>()
 
 let activeProbeCount = 0
 const probeWaitQueue: Array<() => void> = []
@@ -505,25 +511,33 @@ async function probeDurationCached(
 	}
 
 	const existing = inFlightDurationProbes.get(relativePath)
-	if (existing) {
-		return existing
+	if (existing && existing.mtime === mtime && existing.size === size) {
+		return existing.promise
 	}
 
-	const probePromise = withFfprobeSlot(() => probeMediaDurationSeconds(filePath))
+	const probePromise: Promise<number | undefined> = withFfprobeSlot(() =>
+		probeMediaDurationSeconds(filePath)
+	)
 		.then((durationSeconds) => {
-			setDurationCacheEntry(relativePath, {
-				mtime,
-				size,
-				durationSeconds,
-				cachedAt: Date.now()
-			})
+			// Failures are not cached: a timeout or missing ffprobe must not suppress
+			// retries for the full successful-probe TTL.
+			if (durationSeconds !== undefined) {
+				setDurationCacheEntry(relativePath, {
+					mtime,
+					size,
+					durationSeconds,
+					cachedAt: Date.now()
+				})
+			}
 			return durationSeconds
 		})
 		.finally(() => {
-			inFlightDurationProbes.delete(relativePath)
+			if (inFlightDurationProbes.get(relativePath)?.promise === probePromise) {
+				inFlightDurationProbes.delete(relativePath)
+			}
 		})
 
-	inFlightDurationProbes.set(relativePath, probePromise)
+	inFlightDurationProbes.set(relativePath, { mtime, size, promise: probePromise })
 	return probePromise
 }
 
@@ -585,8 +599,11 @@ export function pickDurationSecondsFromFfprobeJson(probe: {
 		return undefined
 	}
 
-	const seconds = Math.max(...candidates)
-	// Round to 0.1s for editor friendliness.
+	return Math.max(...candidates)
+}
+
+/** Round a probed duration only for editor display/seed paths. */
+export function roundDurationSecondsForDisplay(seconds: number): number {
 	return Math.round(seconds * 10) / 10
 }
 
@@ -791,7 +808,8 @@ export async function listRundownMedia(
 				path: info.relativePath,
 				size: info.size,
 				mtime: info.mtime,
-				durationSeconds
+				durationSeconds:
+					durationSeconds === undefined ? undefined : roundDurationSecondsForDisplay(durationSeconds)
 			}
 		})
 	)

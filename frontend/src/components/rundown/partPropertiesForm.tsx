@@ -266,7 +266,10 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 								.filter((piece) => !piece.skip)
 								.map((piece) => piece.pieceType)
 						)
-						const autoCapable = partSupportsAutoNext(draftPartType)
+						const autoCapable = partSupportsAutoNext(
+							draftPartType,
+							durationChildPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
+						)
 						const draftEffectiveDurationMode = resolveEffectiveIluDurationMode(
 							draftDurationMode,
 							siteDurationMode

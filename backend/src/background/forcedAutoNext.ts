@@ -49,6 +49,7 @@ export function resolveAutoNextForExport(input: {
 	partType: string
 	durationMode: string
 	forcedAutoNext: boolean
+	pieceTypes?: Iterable<string> | null
 	skip?: boolean
 	float?: boolean
 }): boolean {
@@ -56,6 +57,6 @@ export function resolveAutoNextForExport(input: {
 		!input.skip &&
 			!input.float &&
 			(input.forcedAutoNext ||
-				(partSupportsAutoNext(input.partType) && input.durationMode === 'auto'))
+				(partSupportsAutoNext(input.partType, input.pieceTypes) && input.durationMode === 'auto'))
 	)
 }

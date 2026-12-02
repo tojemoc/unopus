@@ -90,6 +90,15 @@ describe('resolveAutoNextForExport', () => {
 			false
 		)
 		assert.equal(
+			resolveAutoNextForExport({
+				partType: 'syn',
+				durationMode: 'auto',
+				forcedAutoNext: false,
+				pieceTypes: ['video', 'l3d-sjv']
+			}),
+			false
+		)
+		assert.equal(
 			resolveAutoNextForExport({ partType: 'sjv', durationMode: 'auto', forcedAutoNext: false }),
 			false
 		)

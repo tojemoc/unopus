@@ -332,7 +332,7 @@ export function resolvePartOnAirDuration(
 	if (isPositiveDurationSeconds(scriptDuration)) {
 		return scriptDuration
 	}
-	if (mode === 'auto' && partSupportsAutoNext(part.partType) && usesMediaDuration) {
+	if (mode === 'auto' && partSupportsAutoNext(part.partType, pieceTypes) && usesMediaDuration) {
 		if (mediaDuration) {
 			return mediaDuration
 		}
@@ -466,7 +466,7 @@ export function planStoryDurationSync(
 	const usesMediaDuration = partUsesMediaDuration(part.partType, pieceTypes)
 	const mediaDuration = resolvePlayableMediaPartDuration(pieces)
 	const hasMediaSourceMetadata = livePieces.some(hasSourceDurationMetadata)
-	if (mode === 'auto' && partSupportsAutoNext(part.partType) && usesMediaDuration) {
+	if (mode === 'auto' && partSupportsAutoNext(part.partType, pieceTypes) && usesMediaDuration) {
 		if (mediaDuration) {
 			return {
 				partDuration: mediaDuration,
