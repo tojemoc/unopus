@@ -52,8 +52,8 @@ describe('scriptReadingTime', () => {
 
 	it('separates AUTO capability from script duration', () => {
 		assert.equal(partSupportsAutoNext('syn'), true)
-		assert.equal(partSupportsAutoNext('sjv'), true)
-		assert.equal(partSupportsAutoNext('sport'), true)
+		assert.equal(partSupportsAutoNext('sjv'), false)
+		assert.equal(partSupportsAutoNext('sport'), false)
 		assert.equal(partSupportsAutoNext('ilu'), false)
 		assert.equal(partSupportsAutoNext('doublebox'), false)
 		assert.equal(partSupportsAutoNext('vo'), false)

@@ -94,7 +94,7 @@ export interface Part extends IHasPayload {
 	duration?: number | null
 	/**
 	 * Per-story override of site `iluDurationMode` for AUTO-capable parts
-	 * (SYN / SJV / ŠPORT).
+	 * (SYN).
 	 * `auto` → Sofie may `autoNext` after the resolved duration.
 	 * `manual` → until next take (no autoNext), even when On air duration is set.
 	 * Undefined/null → use ApplicationSettings.iluDurationMode
@@ -376,7 +376,7 @@ export interface ApplicationSettings {
 	 */
 	scriptCps?: number
 	/**
-	 * When `auto`, AUTO-capable parts (SYN / SJV / ŠPORT) export `autoNext: true`
+	 * When `auto`, AUTO-capable parts (SYN) export `autoNext: true`
 	 * so Sofie can take after their resolved duration (media for SYN, script for
 	 * SJV/ŠPORT). ILU / DoubleBox are manual by design.
 	 * When `manual`, duration is still sent but auto-take is not requested (until next take).

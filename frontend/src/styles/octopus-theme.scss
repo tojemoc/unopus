@@ -7,34 +7,6 @@
 	padding: 0.75rem 1rem 1.25rem;
 }
 
-.story-row__auto-status {
-	flex: 1 1 7rem;
-	font-family: var(--re-font-sans);
-	font-size: 0.58rem;
-	font-weight: 700;
-	line-height: 1.2;
-	text-align: left;
-	white-space: normal;
-
-	&--confirmed {
-		color: var(--re-success);
-	}
-
-	&--pending,
-	&--no-duration {
-		color: var(--re-warning);
-	}
-
-	&--mismatch {
-		color: var(--re-danger);
-		font-weight: 900;
-	}
-
-	&--unknown {
-		color: var(--re-text-muted);
-	}
-}
-
 .app-page__inner {
 	max-width: none;
 }
@@ -66,12 +38,6 @@
 		color: var(--re-text);
 		font-weight: 600;
 	}
-}
-
-.rundown-auto-summary {
-	color: var(--re-danger);
-	font-size: 0.7rem;
-	font-weight: 800;
 }
 
 .rundown-sidebar {

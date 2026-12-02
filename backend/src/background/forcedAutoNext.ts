@@ -1,4 +1,5 @@
 import { type TypeManifest, TypeManifestEntity } from './interfaces'
+import { partSupportsAutoNext } from './scriptReadingTime'
 
 export const FORCED_AUTO_NEXT_TOOLTIP =
 	"Sofie takes the next part automatically after this part's duration"
@@ -41,4 +42,20 @@ export function resolveForcedAutoNext(
 		forced,
 		missingDuration: forced && !(typeof effectiveDuration === 'number' && effectiveDuration > 0)
 	}
+}
+
+/** Single exported AUTO truth: forced types/pieces always on; only AUTO-capable types may toggle. */
+export function resolveAutoNextForExport(input: {
+	partType: string
+	durationMode: string
+	forcedAutoNext: boolean
+	skip?: boolean
+	float?: boolean
+}): boolean {
+	return Boolean(
+		!input.skip &&
+			!input.float &&
+			(input.forcedAutoNext ||
+				(partSupportsAutoNext(input.partType) && input.durationMode === 'auto'))
+	)
 }

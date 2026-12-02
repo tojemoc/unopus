@@ -5,7 +5,7 @@
  *
  * Duration sources:
  * - ILU / DoubleBox / SJV / ŠPORT / marker-qualified SYN parts → part script reading
- *   time (CPS). ILU / DoubleBox are manual-only; SJV / ŠPORT may `autoNext`.
+ *   time (CPS). ILU / DoubleBox / SJV / ŠPORT are manual reads; they never `autoNext`.
  * - Plain SYN in `auto` mode → clip On air (ffprobe source length fills an empty
  *   On air); Sofie may `autoNext`.
  * - Same media parts in `manual` (until next take) → explicit On air sticks; no autoNext

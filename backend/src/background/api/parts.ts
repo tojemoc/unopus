@@ -41,9 +41,8 @@ import {
 	resolvePieceOnAirDuration
 } from '../storyDuration'
 import { syncStoryDurationsForPart, broadcastStoryDurationSync } from '../storyDurationSync'
-import { partSupportsAutoNext } from '../scriptReadingTime'
 import { readApplicationSettingsSync } from '../settingsResolver'
-import { recordPartIngestForAutoNext } from '../autoNextState'
+import { resolveAutoNextForExport, resolveForcedAutoNext } from '../forcedAutoNext'
 import { encodeJsonMergePatchClears } from '../jsonMergePatch'
 
 function partExcludedFromSofie(part: Part): boolean {
@@ -106,10 +105,25 @@ async function mutatePart(part: Part): Promise<MutatedPart> {
 				) ?? (piece.duration ?? undefined)
 		}))
 
-	const autoNext =
-		!part.skip && !part.float && partSupportsAutoNext(part.partType) && durationMode === 'auto'
-			? true
-			: undefined
+	const { result: pieceTypeManifests } = await typeManifestMutations.read({
+		entityType: TypeManifestEntity.Piece
+	})
+	const pieceManifestList = Array.isArray(pieceTypeManifests) ? pieceTypeManifests : []
+	const forcedAutoNext = resolveForcedAutoNext(
+		[...partManifestList, ...pieceManifestList],
+		part,
+		rawPieces
+			.filter((piece) => !piece.skip)
+			.map((piece) => ({ pieceType: piece.objectType, skip: piece.skip })),
+		effectivePartDuration
+	).forced
+	const wantsAutoNext = resolveAutoNextForExport({
+		partType: part.partType,
+		durationMode,
+		forcedAutoNext,
+		skip: part.skip,
+		float: part.float
+	})
 
 	// Drop any stored/imported autoNext so manual / until-next-take cannot leak it
 	// (AUTO off always means no autoNext, even when duration is set).
@@ -130,7 +144,7 @@ async function mutatePart(part: Part): Promise<MutatedPart> {
 			float: part.float || Boolean(part.skip),
 			skip: Boolean(part.skip),
 			editorChecked: Boolean(part.editorChecked),
-			...(autoNext ? { autoNext: true } : {}),
+			...(wantsAutoNext ? { autoNext: true } : {}),
 			script: part.script,
 			duration: effectivePartDuration,
 
@@ -151,10 +165,6 @@ async function sendPartDiffToCore(oldPart: Part, newPart: Part) {
 
 	const wasExcluded = partExcludedFromSofie(oldPart)
 	const isExcluded = partExcludedFromSofie(newPart)
-	if (!isExcluded) {
-		recordPartIngestForAutoNext(newPart.rundownId, newPart.id)
-	}
-
 	if (wasExcluded && !isExcluded) {
 		// Restored from float/skip — push a fresh update into Sofie.
 		coreHandler.core.coreMethods.dataPartUpdate(
@@ -805,7 +815,6 @@ async function handlePartCreate(payload: MutationPartCreate, io?: Server, editor
 						result.segmentId,
 						await mutatePart(partForExport)
 					)
-					recordPartIngestForAutoNext(result.rundownId, result.id)
 				} catch (error) {
 					console.error(error)
 					returnedError = error

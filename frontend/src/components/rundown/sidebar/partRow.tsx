@@ -27,7 +27,6 @@ import { requestPresenceFocus, useRowLocks } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { ForcedAutoBadge } from '~/components/rundown/forcedAutoBadge'
 import { resolveForcedAutoNext } from '~backend/background/forcedAutoNext'
-import { useRundownAutoNextContext } from '~/hooks/RundownAutoNextContext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { matchesStoryFilter, useStoryFilter } from '~/hooks/StoryFilterContext'
 import { PartExpandedPanel } from '../partExpandedPanel'
@@ -81,7 +80,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	const dispatch = useAppDispatch()
 	const toasts = useToasts()
 	const { readiness } = useRundownReadinessContext()
-	const { getPartStatus: getAutoNextPartStatus, state: autoNextState } = useRundownAutoNextContext()
 	const { expandedPartId, setExpandedPartId } = useScriptExpand()
 	const livePart = useAppSelector((s) => s.parts.parts.find((p) => p.id === part.id) ?? part)
 	const storyFilter = useStoryFilter()
@@ -161,7 +159,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	const autoOn = !livePart.skip && !livePart.float && autoPreferenceOn
 	const autoSuppressedBy =
 		autoPreferenceOn && !autoOn ? (livePart.skip ? 'skipped' : 'floated') : undefined
-	const autoNextStatus = getAutoNextPartStatus(livePart.id, autoOn)
 	const autoSourceLabel = scriptDriven ? 'script/CPS' : 'clip duration'
 	const displayedDuration =
 		formatPartOnAirDuration(
@@ -455,12 +452,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 							>
 								AUTO
 							</button>
-							<span
-								className={`story-row__auto-status story-row__auto-status--${autoNextStatus.status}`}
-								title={autoNextStatus.detail ?? autoNextState?.checkedAt ?? undefined}
-							>
-								{autoNextStatus.label}
-							</span>
 						</>
 					) : null}
 				</div>
