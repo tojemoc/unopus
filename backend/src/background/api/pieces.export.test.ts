@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mutatePieceForExport } from './pieces.js'
+import { mutatePieceForExport, mutatePieceForExportWithProbedSourceDuration } from './pieces.js'
 import type { Piece } from '../interfaces.js'
 
 function makePiece(overrides: Partial<Piece> = {}): Piece {
@@ -68,6 +68,25 @@ describe('mutatePieceForExport', () => {
 
 		assert.equal(exported.skip, true)
 		assert.equal(exported.attributes.skip, true)
+	})
+
+
+	it('exports probed NAS sourceDuration for clip pieces', async () => {
+		const exported = await mutatePieceForExportWithProbedSourceDuration(
+			makePiece({ payload: { iluFile: 'clips/26-09-30/ilu.mp4', sourceDuration: 1 } }),
+			async () => 6.4
+		)
+
+		assert.equal(exported.attributes.sourceDuration, 6400)
+	})
+
+	it('drops stale sourceDuration when the NAS clip cannot be probed', async () => {
+		const exported = await mutatePieceForExportWithProbedSourceDuration(
+			makePiece({ payload: { iluFile: 'clips/26-09-30/missing.mp4', sourceDuration: 6400 } }),
+			async () => undefined
+		)
+
+		assert.equal('sourceDuration' in exported.attributes, false)
 	})
 
 	it('always exports wipe cutPoint ms for blueprints (default 380 when unset)', () => {

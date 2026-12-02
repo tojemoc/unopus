@@ -699,15 +699,16 @@ export async function probeRelativeMediaDurationSeconds(
 	relativePath: string
 ): Promise<number | undefined> {
 	const absolute = resolveMediaAbsolutePath(relativePath)
+	let stats
 	try {
-		const stats = await fs.stat(absolute)
+		stats = await fs.stat(absolute)
 		if (!stats.isFile()) {
 			return undefined
 		}
 	} catch {
 		return undefined
 	}
-	return probeMediaDurationSeconds(absolute)
+	return probeDurationCached(relativePath, absolute, stats.mtimeMs, stats.size)
 }
 
 export interface RundownMediaListing {
