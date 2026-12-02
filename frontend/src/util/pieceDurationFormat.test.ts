@@ -6,6 +6,7 @@ import {
 	findNearDuplicateMediaNames,
 	formatSecondsClock,
 	formatSecondsPrecise,
+	roundDurationSecondsForDisplay,
 	parseDurationClockInput,
 	resolveWipeCutPointMs,
 	resolveWipeCutPointSeconds
@@ -21,6 +22,13 @@ describe('formatSecondsPrecise', () => {
 	it('trims trailing zeros for whole or single-decimal values', () => {
 		assert.equal(formatSecondsPrecise(2.5), '2.5s')
 		assert.equal(formatSecondsPrecise(3), '3s')
+	})
+})
+
+describe('roundDurationSecondsForDisplay', () => {
+	it('rounds probed values to tenths only for display', () => {
+		assert.equal(roundDurationSecondsForDisplay(2.345), 2.3)
+		assert.equal(roundDurationSecondsForDisplay(2.35), 2.4)
 	})
 })
 

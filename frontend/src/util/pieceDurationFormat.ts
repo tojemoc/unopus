@@ -29,6 +29,11 @@ export function resolveWipeCutPointSeconds(piece: {
 	return resolveWipeCutPointMs(piece) / 1000
 }
 
+/** Round a probed duration only for editor display. */
+export function roundDurationSecondsForDisplay(seconds: number): number {
+	return Math.round(seconds * 10) / 10
+}
+
 /** Sub-minute durations without rounding hundredths away (e.g. 0.76s, not 0.8s). */
 export function formatSecondsPrecise(seconds: number, maxDecimals = 2): string {
 	const text = seconds.toFixed(maxDecimals).replace(/\.?0+$/, '')

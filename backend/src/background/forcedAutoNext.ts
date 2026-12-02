@@ -4,6 +4,12 @@ import { partSupportsAutoNext } from './scriptReadingTime'
 export const FORCED_AUTO_NEXT_TOOLTIP =
 	"Sofie takes the next part automatically after this part's duration"
 
+export function resolveForcedAutoNextTooltip(missingDuration: boolean): string {
+	return missingDuration
+		? `${FORCED_AUTO_NEXT_TOOLTIP}. Warning: no duration set, so Sofie cannot auto-take this part.`
+		: FORCED_AUTO_NEXT_TOOLTIP
+}
+
 export interface ForcedAutoNextResult {
 	forced: boolean
 	/** Forced AUTO but no positive duration: Sofie cannot auto-take. */

@@ -8,7 +8,6 @@ import {
 	getWhisperUrl,
 	listRundownMedia,
 	probeRelativeMediaDurationSeconds,
-	roundDurationSecondsForDisplay,
 	resolveMediaAbsolutePath,
 	transcribeMediaFile
 } from '../background/media'
@@ -87,8 +86,7 @@ export function registerMediaRoutes(app: Application): void {
 			const durationSeconds = await probeRelativeMediaDurationSeconds(mediaPath)
 			res.json({
 				path: mediaPath,
-				durationSeconds:
-					durationSeconds === undefined ? null : roundDurationSecondsForDisplay(durationSeconds)
+				durationSeconds: durationSeconds ?? null
 			})
 		} catch (error) {
 			console.error(error)

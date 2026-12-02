@@ -411,7 +411,7 @@ type InFlightDurationProbe = {
 	promise: Promise<number | undefined>
 }
 
-/** Cache probed durations across listRundownMedia polls (keyed by ingest-relative path). */
+/** Cache probed durations across listRundownMedia polls (keyed by resolved absolute path). */
 const durationSecondsCache = new Map<string, DurationCacheEntry>()
 /** In-flight probes so overlapping polls reuse the same ffprobe only for the same file stats. */
 const inFlightDurationProbes = new Map<string, InFlightDurationProbe>()
@@ -444,10 +444,10 @@ async function withFfprobeSlot<T>(run: () => Promise<T>): Promise<T> {
 /**
  * Add or update a duration cache entry using LRU eviction.
  */
-function setDurationCacheEntry(relativePath: string, entry: DurationCacheEntry): void {
+function setDurationCacheEntry(filePath: string, entry: DurationCacheEntry): void {
 	// LRU: re-insert so the entry becomes the newest.
-	durationSecondsCache.delete(relativePath)
-	durationSecondsCache.set(relativePath, entry)
+	durationSecondsCache.delete(filePath)
+	durationSecondsCache.set(filePath, entry)
 	while (durationSecondsCache.size > DURATION_CACHE_MAX) {
 		const oldest = durationSecondsCache.keys().next().value
 		if (oldest === undefined) {
@@ -461,35 +461,35 @@ function setDurationCacheEntry(relativePath: string, entry: DurationCacheEntry):
  * Retrieve a cached duration entry if valid (matches mtime/size and not expired).
  */
 function readDurationCacheEntry(
-	relativePath: string,
+	filePath: string,
 	mtime: number,
 	size: number
 ): DurationCacheEntry | undefined {
-	const cached = durationSecondsCache.get(relativePath)
+	const cached = durationSecondsCache.get(filePath)
 	if (!cached) {
 		return undefined
 	}
 	if (Date.now() - cached.cachedAt > DURATION_CACHE_TTL_MS) {
-		durationSecondsCache.delete(relativePath)
+		durationSecondsCache.delete(filePath)
 		return undefined
 	}
 	if (cached.mtime !== mtime || cached.size !== size) {
 		return undefined
 	}
-	setDurationCacheEntry(relativePath, cached)
+	setDurationCacheEntry(filePath, cached)
 	return cached
 }
 
 /**
  * Remove stale or deleted file entries from the duration cache.
  */
-function pruneDurationCache(liveRelativePaths: Set<string>, folderPrefix: string): void {
-	const folderRoot = folderPrefix.endsWith('/') ? folderPrefix : `${folderPrefix}/`
+function pruneDurationCache(liveFilePaths: Set<string>, folderPath: string): void {
+	const folderRoot = folderPath.endsWith(path.sep) ? folderPath : `${folderPath}${path.sep}`
 	const now = Date.now()
 	for (const [key, entry] of durationSecondsCache) {
 		const expired = now - entry.cachedAt > DURATION_CACHE_TTL_MS
 		const inThisFolder = key.startsWith(folderRoot)
-		const removed = inThisFolder && !liveRelativePaths.has(key)
+		const removed = inThisFolder && !liveFilePaths.has(key)
 		if (expired || removed) {
 			durationSecondsCache.delete(key)
 		}
@@ -500,17 +500,16 @@ function pruneDurationCache(liveRelativePaths: Set<string>, folderPrefix: string
  * Probe media duration with caching and in-flight deduplication.
  */
 async function probeDurationCached(
-	relativePath: string,
 	filePath: string,
 	mtime: number,
 	size: number
 ): Promise<number | undefined> {
-	const cached = readDurationCacheEntry(relativePath, mtime, size)
+	const cached = readDurationCacheEntry(filePath, mtime, size)
 	if (cached) {
 		return cached.durationSeconds
 	}
 
-	const existing = inFlightDurationProbes.get(relativePath)
+	const existing = inFlightDurationProbes.get(filePath)
 	if (existing && existing.mtime === mtime && existing.size === size) {
 		return existing.promise
 	}
@@ -522,7 +521,7 @@ async function probeDurationCached(
 			// Failures are not cached: a timeout or missing ffprobe must not suppress
 			// retries for the full successful-probe TTL.
 			if (durationSeconds !== undefined) {
-				setDurationCacheEntry(relativePath, {
+				setDurationCacheEntry(filePath, {
 					mtime,
 					size,
 					durationSeconds,
@@ -532,12 +531,12 @@ async function probeDurationCached(
 			return durationSeconds
 		})
 		.finally(() => {
-			if (inFlightDurationProbes.get(relativePath)?.promise === probePromise) {
-				inFlightDurationProbes.delete(relativePath)
+			if (inFlightDurationProbes.get(filePath)?.promise === probePromise) {
+				inFlightDurationProbes.delete(filePath)
 			}
 		})
 
-	inFlightDurationProbes.set(relativePath, { mtime, size, promise: probePromise })
+	inFlightDurationProbes.set(filePath, { mtime, size, promise: probePromise })
 	return probePromise
 }
 
@@ -600,11 +599,6 @@ export function pickDurationSecondsFromFfprobeJson(probe: {
 	}
 
 	return Math.max(...candidates)
-}
-
-/** Round a probed duration only for editor display/seed paths. */
-export function roundDurationSecondsForDisplay(seconds: number): number {
-	return Math.round(seconds * 10) / 10
 }
 
 /** Parse ffprobe `N/D` rates; reject missing, non-finite, and `0/0`. */
@@ -725,7 +719,7 @@ export async function probeRelativeMediaDurationSeconds(
 	} catch {
 		return undefined
 	}
-	return probeDurationCached(relativePath, absolute, stats.mtimeMs, stats.size)
+	return probeDurationCached(absolute, stats.mtimeMs, stats.size)
 }
 
 export interface RundownMediaListing {
@@ -791,25 +785,19 @@ export async function listRundownMedia(
 		})
 	}
 
-	const liveRelativePaths = new Set(fileInfos.map((info) => info.relativePath))
-	pruneDurationCache(liveRelativePaths, relativeFolderPath)
+	const liveFilePaths = new Set(fileInfos.map((info) => info.filePath))
+	pruneDurationCache(liveFilePaths, mediaDir)
 
 	const files: MediaFileEntry[] = await Promise.all(
 		fileInfos.map(async (info) => {
-			const durationSeconds = await probeDurationCached(
-				info.relativePath,
-				info.filePath,
-				info.mtime,
-				info.size
-			)
+			const durationSeconds = await probeDurationCached(info.filePath, info.mtime, info.size)
 
 			return {
 				name: info.name,
 				path: info.relativePath,
 				size: info.size,
 				mtime: info.mtime,
-				durationSeconds:
-					durationSeconds === undefined ? undefined : roundDurationSecondsForDisplay(durationSeconds)
+				durationSeconds
 			}
 		})
 	)

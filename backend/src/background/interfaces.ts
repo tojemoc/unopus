@@ -272,7 +272,7 @@ export interface MediaFileEntry {
 	path: string
 	size?: number
 	mtime?: number
-	/** Clip duration in seconds when ffprobe succeeds. */
+	/** Unrounded probed clip duration in seconds when ffprobe succeeds. */
 	durationSeconds?: number
 	/**
 	 * Package Manager confirmation for this file on the active rundown.

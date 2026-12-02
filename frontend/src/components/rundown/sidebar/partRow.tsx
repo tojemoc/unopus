@@ -26,7 +26,10 @@ import { resolveEditorialStatus } from '~/util/editorialStatus'
 import { requestPresenceFocus, useRowLocks } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { ForcedAutoBadge } from '~/components/rundown/forcedAutoBadge'
-import { resolveForcedAutoNext } from '~backend/background/forcedAutoNext'
+import {
+	resolveForcedAutoNext,
+	resolveForcedAutoNextTooltip
+} from '~backend/background/forcedAutoNext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { matchesStoryFilter, useStoryFilter } from '~/hooks/StoryFilterContext'
 import { PartExpandedPanel } from '../partExpandedPanel'
@@ -182,13 +185,20 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		partPieces,
 		resolvePartOnAirDuration(livePart, partPieces, durationOpts)
 	)
+	const autoControlOn = forcedAuto.forced || autoPreferenceOn
 
 	const toggleAuto = async (event: React.MouseEvent) => {
 		event.preventDefault()
 		event.stopPropagation()
 		// Same foreign-lock gate as handleActivate: do not overwrite another editor's
 		// durationMode (or race their later save) without takeover confirmation.
-		if (autoBusy || locks.length > 0 || !autoCapable || !canEditRundown(userRole)) {
+		if (
+			forcedAuto.forced ||
+			autoBusy ||
+			locks.length > 0 ||
+			!autoCapable ||
+			!canEditRundown(userRole)
+		) {
 			return
 		}
 		setAutoBusy(true)
@@ -427,25 +437,29 @@ export function SidebarPartRow({ part }: { part: Part }) {
 					{forcedAuto.forced ? (
 						<ForcedAutoBadge missingDuration={forcedAuto.missingDuration} />
 					) : null}
-					{autoCapable ? (
+					{autoCapable || forcedAuto.forced ? (
 						<>
 							<button
 								type="button"
-								className={`story-row__auto${autoPreferenceOn ? ' story-row__auto--on' : ''}`}
-								aria-pressed={autoPreferenceOn}
-								disabled={autoBusy || locks.length > 0 || !canEditRundown(userRole)}
+								className={`story-row__auto${autoControlOn ? ' story-row__auto--on' : ''}`}
+								aria-pressed={autoControlOn}
+								disabled={
+									forcedAuto.forced || autoBusy || locks.length > 0 || !canEditRundown(userRole)
+								}
 								title={
-									!canEditRundown(userRole)
-										? 'AUTO unavailable in read-only mode'
-										: locks.length > 0
-											? lockedBySystem
-												? 'AUTO unavailable while System holds this story'
-												: `AUTO unavailable while ${lockNames || 'another user'} is editing`
-											: autoSuppressedBy
-												? `AUTO saved on — inactive while ${autoSuppressedBy}; ${autoSourceLabel} drives On air when restored. Click for until next take.`
-												: autoPreferenceOn
-													? `AUTO on — ${autoSourceLabel} drives On air; Sofie may auto-take. Click for until next take.`
-													: 'AUTO off — until next take (no autoNext). Click to enable AUTO.'
+									forcedAuto.forced
+										? resolveForcedAutoNextTooltip(forcedAuto.missingDuration)
+										: !canEditRundown(userRole)
+											? 'AUTO unavailable in read-only mode'
+											: locks.length > 0
+												? lockedBySystem
+													? 'AUTO unavailable while System holds this story'
+													: `AUTO unavailable while ${lockNames || 'another user'} is editing`
+												: autoSuppressedBy
+													? `AUTO saved on — inactive while ${autoSuppressedBy}; ${autoSourceLabel} drives On air when restored. Click for until next take.`
+													: autoPreferenceOn
+														? `AUTO on — ${autoSourceLabel} drives On air; Sofie may auto-take. Click for until next take.`
+														: 'AUTO off — until next take (no autoNext). Click to enable AUTO.'
 								}
 								onClick={(event) => {
 									void toggleAuto(event)
