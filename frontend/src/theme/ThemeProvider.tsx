@@ -61,16 +61,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 		if (!userId) return
 		const saveUserId = userId
 		saveChain.current = saveChain.current
-			.then(() => {
+			.then(async () => {
 				// A queued save must not land in another account after logout/login.
-				if (userIdRef.current !== saveUserId) return undefined
-				return dispatch(updateMyProfile({ theme: next })).unwrap()
+				if (userIdRef.current !== saveUserId) return false
+				await dispatch(updateMyProfile({ theme: next })).unwrap()
+				return true
 			})
-			.then(() => {
-				// Save persisted — clear the guard so later account-theme refreshes
-				// apply again. A newer outstanding selection keeps its guard.
+			.then((persisted) => {
+				// Guard clears only when the save actually persisted for the same
+				// account — a skipped save proves nothing. A newer outstanding
+				// selection keeps its guard.
 				// eslint-disable-next-line react-hooks/immutability
-				if (latestSelectionRef.current === next) latestSelectionRef.current = null
+				if (persisted && latestSelectionRef.current === next) latestSelectionRef.current = null
 			})
 			.catch(() => undefined)
 	}
