@@ -47,10 +47,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	// stale — applying them could overwrite a newer choice when its save fails.
 	const latestSelectionRef = useRef<ThemeMode | null>(null)
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/immutability
 		if (userIdRef.current !== userId) latestSelectionRef.current = null
 		userIdRef.current = userId
 	}, [userId])
 	const queueThemeSave = (next: ThemeMode) => {
+		// eslint-disable-next-line react-hooks/immutability
 		latestSelectionRef.current = next
 		persistThemePreference(next)
 		setThemeState(next)
