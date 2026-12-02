@@ -66,6 +66,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 				if (userIdRef.current !== saveUserId) return undefined
 				return dispatch(updateMyProfile({ theme: next })).unwrap()
 			})
+			.then(() => {
+				// Save persisted — clear the guard so later account-theme refreshes
+				// apply again. A newer outstanding selection keeps its guard.
+				// eslint-disable-next-line react-hooks/immutability
+				if (latestSelectionRef.current === next) latestSelectionRef.current = null
+			})
 			.catch(() => undefined)
 	}
 
