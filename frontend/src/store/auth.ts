@@ -35,6 +35,10 @@ export const logout = createAsyncThunk('auth/logout', async () => {
 	await authApi.logout()
 })
 
+// Serialize profile writes: responses then land in request order, so an earlier
+// request can never overwrite state written by a later one for the same account.
+let updateChain: Promise<unknown> = Promise.resolve()
+
 export const updateMyProfile = createAsyncThunk(
 	'auth/updateMyProfile',
 	async (
@@ -45,8 +49,10 @@ export const updateMyProfile = createAsyncThunk(
 		},
 		{ rejectWithValue }
 	) => {
+		const request = updateChain.then(() => authApi.updateMyProfile(payload))
+		updateChain = request.catch(() => undefined)
 		try {
-			return await authApi.updateMyProfile(payload)
+			return await request
 		} catch (e) {
 			return rejectWithValue(e instanceof Error ? e.message : 'Profile update failed')
 		}

@@ -26,6 +26,9 @@ const storageKey = 'sofie-graphics-preview-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {} } catch { /* Fresh session. */ }
 const payloads = saved.payloads && typeof saved.payloads === 'object' ? saved.payloads : {}
+// Keys the user (or a deep-link seed) explicitly set — fetched template defaults
+// must never overwrite these, even when they equal a built-in default.
+const overrides = saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {}
 const urlParams = new URLSearchParams(location.search)
 const requested = urlParams.get('template') || saved.selected
 let selected = templates.find(t => t.id === requested) || templates[0]
@@ -35,7 +38,11 @@ try {
   const seed = urlParams.get('data')
   if (seed) {
     const parsed = JSON.parse(seed)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payloads[selected.id] = parsed
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      payloads[selected.id] = parsed
+      const seedOverrides = overrides[selected.id] || (overrides[selected.id] = {})
+      for (const key of Object.keys(parsed)) seedOverrides[key] = true
+    }
   }
 } catch { /* Bad data seed — fall back to saved/default payload. */ }
 // Consume the seed once: left in the URL it would re-seed whatever template
@@ -84,7 +91,7 @@ function data() {
   return payload
 }
 function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ selected: selected.id, payloads, background: $('background').value, guides: $('guides').checked, autoUpdate: $('auto-update').checked })) } catch { /* Preview works without storage. */ }
+  try { localStorage.setItem(storageKey, JSON.stringify({ selected: selected.id, payloads, overrides, background: $('background').value, guides: $('guides').checked, autoUpdate: $('auto-update').checked })) } catch { /* Preview works without storage. */ }
 }
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error) }
 function updateSaveButton() { $('save-template').disabled = !ready || !templateSettings || saving }
@@ -117,6 +124,7 @@ function renderFields() {
     input.addEventListener('input', () => {
       // logo-bug accepts boolean strings, as does the actual Caspar API.
       data()[key] = input.value
+      ;(overrides[selected.id] || (overrides[selected.id] = {}))[key] = true
       persist()
       syncJson()
       clearTimeout(inputTimer)
@@ -195,13 +203,13 @@ frame.addEventListener('load', async () => {
         if (!response.ok) throw new Error(result.error || 'Nepodarilo sa načítať nastavenia.')
         if (generation !== loadGeneration) return
         templateSettings = result
-        const previousDefaults = { ...selected.data }
         Object.assign(selected.data, result.values)
         // Fetched defaults fill payload fields not explicitly overridden;
         // user-edited values keep winning over the template defaults.
         const payload = data()
+        const templateOverrides = overrides[selected.id] || {}
         for (const [key, value] of Object.entries(result.values)) {
-          if (payload[key] === undefined || payload[key] === previousDefaults[key]) payload[key] = value
+          if (!templateOverrides[key]) payload[key] = value
         }
         renderFields()
       } catch (error) {

@@ -179,6 +179,20 @@ location / {
     try_files $uri $uri/ /index.html;
 }
 
+# Graphics editor + templates are backend routes — proxy them before the SPA fallback
+location /preview/ {
+    proxy_pass http://127.0.0.1:3010;
+}
+location /template/ {
+    proxy_pass http://127.0.0.1:3010;
+}
+location /fonts/ {
+    proxy_pass http://127.0.0.1:3010;
+}
+location /events {
+    proxy_pass http://127.0.0.1:3010;
+}
+
 # API and sockets still proxy to the Node backend on 3010
 location /api/ {
     proxy_pass http://127.0.0.1:3010;

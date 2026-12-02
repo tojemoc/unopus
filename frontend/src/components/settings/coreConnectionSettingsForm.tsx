@@ -416,9 +416,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 				<p className="text-muted small">
 					Reading-time estimates drive story length for ILU, DoubleBox, SJV, and ŠPORT.
 					ILU / DoubleBox are always manual. SYN AUTO uses the linked clip's trimmed
-					file duration; SJV / ŠPORT AUTO uses script time. AUTO off means until next take
-					(duration is kept for planning; Sofie does not auto-take). Each user can set
-					their own CPS under Settings → Profile; when unset, this site default applies.
+					file duration; SJV / ŠPORT use script time for planning but never auto-take.
+					AUTO off means until next take (duration is kept for planning; Sofie does not
+					auto-take). Each user can set their own CPS under Settings → Profile;
+					when unset, this site default applies.
 				</p>
 
 				<form.Field
@@ -466,9 +467,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									<option value="manual">Until next take — wait for take (duration still sent)</option>
 								</Form.Select>
 								<Form.Text className="text-muted">
-									Site default for SYN, SJV, and ŠPORT. Auto exports{' '}
-									<code>autoNext: true</code> so Sofie can take after the clip duration
-									for SYN or script duration for SJV / ŠPORT. ILU / DoubleBox are always
+									Site default for AUTO-capable stories. Auto exports{' '}
+									<code>autoNext: true</code> for SYN so Sofie can take after the clip
+									duration; SJV / ŠPORT keep their script-time duration for planning but
+									never auto-take. ILU / DoubleBox are always
 									manual. Each AUTO-capable story can override this on the story row.
 								</Form.Text>
 							</Form.Group>

@@ -39,12 +39,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	// Serialize account saves: responses arrive in request order, so a slower
 	// older save can never overwrite a newer selection in the account or UI.
 	const saveChain = useRef<Promise<unknown>>(Promise.resolve())
+	const userIdRef = useRef(userId)
+	useEffect(() => {
+		userIdRef.current = userId
+	}, [userId])
 	const queueThemeSave = (next: ThemeMode) => {
 		persistThemePreference(next)
 		setThemeState(next)
 		if (!userId) return
+		const saveUserId = userId
 		saveChain.current = saveChain.current
-			.then(() => dispatch(updateMyProfile({ theme: next })).unwrap())
+			.then(() => {
+				// A queued save must not land in another account after logout/login.
+				if (userIdRef.current !== saveUserId) return undefined
+				return dispatch(updateMyProfile({ theme: next })).unwrap()
+			})
 			.catch(() => undefined)
 	}
 

@@ -341,9 +341,9 @@ printf '%s' '{"format":{"duration":"2.345"}}'
 		fs.mkdirSync(bin)
 		const rundownId = `test-rundown-precision-${Date.now()}`
 		const start = new Date(2025, 10, 30, 18, 30).getTime()
-		const day = formatYyMmDd(new Date(start))
-		fs.mkdirSync(path.join(ingestRoot, 'clips', day), { recursive: true })
-		fs.writeFileSync(path.join(ingestRoot, 'clips', day, 'clip.mp4'), 'x')
+		const day = formatClipsDayPath(new Date(start))
+		fs.mkdirSync(path.join(ingestRoot, day), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, day, 'clip.mp4'), 'x')
 		writeExecutable(
 			path.join(bin, 'ffprobe'),
 			`#!/bin/sh
