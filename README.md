@@ -168,10 +168,10 @@ Override per install in **Settings → Connection → GFX preview base URL** onl
 **Production behind nginx:** if nginx serves `frontend/dist` directly, add a location so `/demo-assets/` does not fall through to the SPA `index.html` (which causes MIME type errors on `./assets/*.js`):
 
 ```nginx
-# Serve GFX preview stubs before the SPA catch-all
+# GFX templates/previews are served by the backend from its configured roots —
+# proxy before the SPA catch-all
 location /demo-assets/ {
-    alias /path/to/frontend/dist/demo-assets/;
-    try_files $uri =404;
+    proxy_pass http://127.0.0.1:3010;
 }
 
 location / {

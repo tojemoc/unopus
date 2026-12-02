@@ -27,6 +27,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 		applyThemeToDocument(theme)
 	}, [theme])
 
+	const userIdRef = useRef(userId)
+	// The user's latest local selection. Save echoes that don't match it are
+	// stale — applying them could overwrite a newer choice when its save fails.
+	const latestSelectionRef = useRef<ThemeMode | null>(null)
+	useEffect(() => {
+		// eslint-disable-next-line react-hooks/immutability
+		if (userIdRef.current !== userId) latestSelectionRef.current = null
+		userIdRef.current = userId
+	}, [userId])
 	// The account theme is the source of truth once known — it follows the user
 	// across browsers. localStorage stays as the pre-login flash-free cache.
 	useEffect(() => {
@@ -42,15 +51,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	// Serialize account saves: responses arrive in request order, so a slower
 	// older save can never overwrite a newer selection in the account or UI.
 	const saveChain = useRef<Promise<unknown>>(Promise.resolve())
-	const userIdRef = useRef(userId)
-	// The user's latest local selection. Save echoes that don't match it are
-	// stale — applying them could overwrite a newer choice when its save fails.
-	const latestSelectionRef = useRef<ThemeMode | null>(null)
-	useEffect(() => {
-		// eslint-disable-next-line react-hooks/immutability
-		if (userIdRef.current !== userId) latestSelectionRef.current = null
-		userIdRef.current = userId
-	}, [userId])
 	const queueThemeSave = (next: ThemeMode) => {
 		// eslint-disable-next-line react-hooks/immutability
 		latestSelectionRef.current = next

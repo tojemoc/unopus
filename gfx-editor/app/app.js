@@ -40,8 +40,11 @@ try {
     const parsed = JSON.parse(seed)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       payloads[selected.id] = parsed
-      const seedOverrides = overrides[selected.id] || (overrides[selected.id] = {})
+      // The seed IS the explicit payload: replace markers wholesale so settings
+      // the seed omits fall back to fetched defaults again.
+      const seedOverrides = {}
       for (const key of Object.keys(parsed)) seedOverrides[key] = true
+      overrides[selected.id] = seedOverrides
     }
   }
 } catch { /* Bad data seed — fall back to saved/default payload. */ }
