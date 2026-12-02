@@ -32,17 +32,22 @@ function ProfileSettingsPage() {
 	const [saved, setSaved] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
+	// Depend on the account identity and the stored values themselves — not the
+	// whole user object — so a theme-only account replacement doesn't wipe the draft.
+	const accountId = user?.id
+	const accountScriptCps = user?.scriptCps
+	const accountTextMode = user?.scriptRowTextMode
 	useEffect(() => {
-		if (!user) return
-		const usesDefault = user.scriptCps == null
+		if (!accountId) return
+		const usesDefault = accountScriptCps == null
 		setUseSiteDefault(usesDefault)
-		setScriptCps(user.scriptCps ?? siteDefaultCps)
-		const usesExcerptDefault = user.scriptRowTextMode == null
+		setScriptCps(accountScriptCps ?? siteDefaultCps)
+		const usesExcerptDefault = accountTextMode == null
 		setUseSiteExcerptDefault(usesExcerptDefault)
 		setScriptRowTextMode(
-			resolveScriptRowTextMode(user.scriptRowTextMode, siteShowScriptExcerpt)
+			resolveScriptRowTextMode(accountTextMode, siteShowScriptExcerpt)
 		)
-	}, [user, siteDefaultCps, siteShowScriptExcerpt])
+	}, [accountId, accountScriptCps, accountTextMode, siteDefaultCps, siteShowScriptExcerpt])
 
 	const onSubmit = async (e: FormEvent) => {
 		e.preventDefault()

@@ -358,6 +358,10 @@ describe('daily generation ahead/past range', () => {
 	const templateId = 'test-daily-template'
 	const timezone = 'Europe/Bratislava'
 
+	before(async () => {
+		await ensureTemplate(templateId, 'Daily Template')
+	})
+
 	it('generates every date in the past..ahead window with distinct rundowns', async () => {
 		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
 		const settings = {
@@ -381,6 +385,7 @@ describe('daily generation ahead/past range', () => {
 	})
 
 	it('range generation is idempotent on a second run', async () => {
+		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
 		const settings = {
 			dailyTemplateRundownId: templateId,
 			dailyCloneTime: '08:00',
@@ -389,6 +394,7 @@ describe('daily generation ahead/past range', () => {
 			dailyCloneAheadDays: 2
 		}
 		const now = new Date('2024-06-15T10:00:00.000Z')
+		await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
 		const second = await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
 		assert.ok(second)
 		assert.ok(second.every((r) => r.result && !r.result.created))

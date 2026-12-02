@@ -110,10 +110,16 @@ function clearSettingsIngestMediaRoot(): () => void {
 }
 
 function formatClipsDayPath(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0')
-	const mm = String(date.getMonth() + 1).padStart(2, '0')
-	const dd = String(date.getDate()).padStart(2, '0')
-	return `${yy}_PROJEKTY/016_Spravy_360s/${mm}${dd}`
+	const parts: Record<string, string> = {}
+	for (const part of new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Bratislava',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).formatToParts(date)) {
+		parts[part.type] = part.value
+	}
+	return `${parts.year.slice(-2)}_PROJEKTY/016_Spravy_360s/${parts.month}${parts.day}`
 }
 
 describe('daily clips folder', () => {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
 	applyThemeToDocument,
 	getToggledTheme,
@@ -36,25 +36,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 		}
 	}, [accountTheme])
 
+	// Serialize account saves: responses arrive in request order, so a slower
+	// older save can never overwrite a newer selection in the account or UI.
+	const saveChain = useRef<Promise<unknown>>(Promise.resolve())
+	const queueThemeSave = (next: ThemeMode) => {
+		persistThemePreference(next)
+		setThemeState(next)
+		if (!userId) return
+		saveChain.current = saveChain.current
+			.then(() => dispatch(updateMyProfile({ theme: next })).unwrap())
+			.catch(() => undefined)
+	}
+
 	const value = useMemo(
 		() => ({
 			theme,
-			setTheme: (next: ThemeMode) => {
-				persistThemePreference(next)
-				setThemeState(next)
-				if (userId) {
-					void dispatch(updateMyProfile({ theme: next })).catch(() => undefined)
-				}
-			},
-			toggle: () => {
-				const next = getToggledTheme(theme)
-				persistThemePreference(next)
-				setThemeState(next)
-				if (userId) {
-					void dispatch(updateMyProfile({ theme: next })).catch(() => undefined)
-				}
-			}
+			setTheme: queueThemeSave,
+			toggle: () => queueThemeSave(getToggledTheme(theme))
 		}),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[theme, userId, dispatch]
 	)
 

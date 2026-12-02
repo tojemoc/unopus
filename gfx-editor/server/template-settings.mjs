@@ -68,6 +68,11 @@ async function save(root, request) {
     if (typeof values[key] !== 'number' || !Number.isFinite(values[key]) || values[key] < rule.min || values[key] > rule.max) {
       throw fail(`Neplatná hodnota ${key}: rozsah ${rule.min} až ${rule.max}.`)
     }
+    // The read pattern only accepts plain decimal notation — exponential
+    // stringification (e.g. 0.0000001 → "1e-7") would save an unreadable file.
+    if (!/^[\d.]+$/.test(String(values[key]))) {
+      throw fail(`Neplatná hodnota ${key}: príliš malá alebo nepodporovaná presnosť.`)
+    }
   }
   const { source, file, rootBlock } = await readSource(root, template)
   if (version !== hash(source)) throw fail('HTML sa medzičasom zmenilo. Obnov náhľad, skontroluj hodnoty a ulož znova.', 409)

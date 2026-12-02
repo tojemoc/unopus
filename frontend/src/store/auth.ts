@@ -94,6 +94,9 @@ const authSlice = createSlice({
 				state.user = null
 			})
 			.addCase(updateMyProfile.fulfilled, (state, action) => {
+				// Ignore responses that land after logout or an account switch —
+				// they must not resurrect or overwrite the current session user.
+				if (state.user?.id !== action.payload.id) return
 				state.user = action.payload
 				state.error = null
 			})

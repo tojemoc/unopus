@@ -330,18 +330,32 @@ function readRundownExpectedStartTimeSync(rundownId: string): number | undefined
 
 /** NAS project ordering folder inside `<yy>_PROJEKTY` — fixed per show. */
 const NAS_PROJECT_FOLDER = '016_Spravy_360s'
+/**
+ * Broadcast-day folders follow the studio timezone regardless of host TZ, so
+ * the rundown editor and the NAS-side folder cron agree on the day boundary.
+ * Must match TZ in scripts/create-daily-clips-folder.sh.
+ */
+export const BROADCAST_DAY_TIMEZONE = 'Europe/Bratislava'
+const broadcastDayParts = new Intl.DateTimeFormat('en-CA', {
+	timeZone: BROADCAST_DAY_TIMEZONE,
+	year: 'numeric',
+	month: '2-digit',
+	day: '2-digit'
+})
 
 /**
  * Format a Date as the NAS daily clips path `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>`
- * (local time). Piece payloads embed this full tree-relative path, so any day's
- * rundown can resolve its clips as long as the tree is reachable — no per-day
- * path rewriting.
+ * (studio timezone). Piece payloads embed this full tree-relative path, so any
+ * day's rundown can resolve its clips as long as the tree is reachable — no
+ * per-day path rewriting.
  */
 function formatBroadcastDayPath(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0')
-	const mm = String(date.getMonth() + 1).padStart(2, '0')
-	const dd = String(date.getDate()).padStart(2, '0')
-	return path.posix.join(`${yy}_PROJEKTY`, NAS_PROJECT_FOLDER, `${mm}${dd}`)
+	const parts: Record<string, string> = {}
+	for (const part of broadcastDayParts.formatToParts(date)) {
+		parts[part.type] = part.value
+	}
+	const yy = parts.year.slice(-2)
+	return path.posix.join(`${yy}_PROJEKTY`, NAS_PROJECT_FOLDER, `${parts.month}${parts.day}`)
 }
 
 /**

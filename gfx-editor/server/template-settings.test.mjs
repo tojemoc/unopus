@@ -43,7 +43,7 @@ test('saves defaults in the actual HTML, preserves markup/scripts and backs up o
 
 test('rejects text fields, invalid ranges and arbitrary template paths without changing HTML', async t => {
 	const { root, file, source, initial } = await fixture(t)
-	for (const bad of [{ ...values, title: 'Must not persist' }, { ...values, easeOutSlope: 9 }, { ...values, sublineDelay: -1 }, { ...values, transitionDuration: '600' }, { ...values, easeOutDuration: null }]) {
+	for (const bad of [{ ...values, title: 'Must not persist' }, { ...values, easeOutSlope: 9 }, { ...values, sublineDelay: -1 }, { ...values, transitionDuration: '600' }, { ...values, easeOutDuration: null }, { ...values, transitionDuration: 0.0000001 }]) {
 		await assert.rejects(saveSettings(root, { template: 'l3d-headline', version: initial.version, values: bad }), { status: 400 })
 	}
 	await assert.rejects(saveSettings(root, { template: '../../package', version: initial.version, values }), { status: 404 })

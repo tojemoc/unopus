@@ -38,6 +38,13 @@ try {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payloads[selected.id] = parsed
   }
 } catch { /* Bad data seed — fall back to saved/default payload. */ }
+// Consume the seed once: left in the URL it would re-seed whatever template
+// happens to be selected after a refresh.
+if (urlParams.has('data')) {
+  const url = new URL(location.href)
+  url.searchParams.delete('data')
+  history.replaceState(null, '', url)
+}
 let ready = false
 let playing = true
 let inputTimer
@@ -188,7 +195,14 @@ frame.addEventListener('load', async () => {
         if (!response.ok) throw new Error(result.error || 'Nepodarilo sa načítať nastavenia.')
         if (generation !== loadGeneration) return
         templateSettings = result
+        const previousDefaults = { ...selected.data }
         Object.assign(selected.data, result.values)
+        // Fetched defaults fill payload fields not explicitly overridden;
+        // user-edited values keep winning over the template defaults.
+        const payload = data()
+        for (const [key, value] of Object.entries(result.values)) {
+          if (payload[key] === undefined || payload[key] === previousDefaults[key]) payload[key] = value
+        }
         renderFields()
       } catch (error) {
         if (generation !== loadGeneration) return
@@ -239,8 +253,15 @@ $('save-template').addEventListener('click', async () => {
     const result = await response.json()
     if (!response.ok) throw new Error(result.error || 'Uloženie zlyhalo.')
     if (selected.id === target) {
-      Object.assign(data(), result.values)
-      Object.assign(selected.data, result.values)
+      // Apply response values only to fields unchanged since submission, so
+      // edits typed while the POST was in flight are not overwritten.
+      const currentForm = new FormData($('fields'))
+      for (const [key, value] of Object.entries(result.values)) {
+        const current = currentForm.get(key)
+        if (current !== null && Number(current) !== values[key]) continue
+        data()[key] = value
+        selected.data[key] = value
+      }
       templateSettings = result
       persist()
       syncJson()
