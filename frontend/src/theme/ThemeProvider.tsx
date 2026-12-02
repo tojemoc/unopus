@@ -46,7 +46,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 			persistThemePreference(accountTheme)
 			setThemeState(accountTheme)
 		}
-	}, [accountTheme])
+		// userId included so an account change re-applies the saved theme even
+		// when the theme value itself is unchanged between accounts.
+	}, [accountTheme, userId])
 
 	// Serialize account saves: responses arrive in request order, so a slower
 	// older save can never overwrite a newer selection in the account or UI.
