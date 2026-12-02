@@ -193,8 +193,8 @@ let repoRootCache: { env: string | undefined; root: string | undefined } | undef
 
 /**
  * The sofie-demo-assets checkout — source of the real Caspar `template/gfx/*.html`
- * and the standalone `/preview/` GFX editor. `DEMO_ASSETS_ROOT` env wins;
- * otherwise the megarepo sibling (`sofie/rundown-editor` nested as `sofie/demo-assets`).
+ * and fonts. `DEMO_ASSETS_ROOT` env wins; otherwise the megarepo sibling
+ * (`sofie/rundown-editor` nested as `sofie/demo-assets`).
  * Returns undefined when no checkout with a `template/` dir is present.
  */
 export function getDemoAssetsRepoRoot(): string | undefined {
@@ -224,24 +224,18 @@ export function getDemoAssetsRepoRoot(): string | undefined {
 }
 
 /**
- * The GFX editor is only available when the checkout also ships its
- * `preview/` app — `template/gfx` alone means templates can resolve but
- * there is no editor to mount or deep-link.
+ * The GFX editor committed in this repository (`gfx-editor/`). It is app code,
+ * unlike the Caspar templates it edits, which stay in sofie-demo-assets.
  */
-export function getGfxEditorCheckout(): string | undefined {
-	const root = getDemoAssetsRepoRoot()
-	return root && fsSync.existsSync(path.join(root, 'preview', 'index.html')) ? root : undefined
+export function getGfxEditorRoot(): string | undefined {
+	// backend/(src|dist)/background/media.* → repository root
+	const root = path.resolve(__dirname, '../../../gfx-editor')
+	return fsSync.existsSync(path.join(root, 'app', 'index.html')) ? root : undefined
 }
 
-/**
- * The editor's settings API needs the checkout's `scripts/template-settings.mjs`
- * — a checkout can have the preview app but no settings persistence. Reported
- * separately so such a checkout still serves `/preview` and template previews.
- */
-export function hasGfxEditorSettings(checkout: string | undefined): boolean {
-	return Boolean(
-		checkout && fsSync.existsSync(path.join(checkout, 'scripts', 'template-settings.mjs'))
-	)
+/** The editor's settings API is available when its persistence module shipped. */
+export function hasGfxEditorSettings(editorRoot: string | undefined): boolean {
+	return Boolean(editorRoot && fsSync.existsSync(path.join(editorRoot, 'server', 'template-settings.mjs')))
 }
 
 /**

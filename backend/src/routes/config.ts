@@ -1,9 +1,10 @@
 import type { Application, Request, Response } from 'express'
 import { getUserFromSession, parseSessionCookie } from '../background/auth/authStore'
 import {
+	getDemoAssetsRepoRoot,
 	getGfxEditorBaseUrl,
 	isGfxEditorConfigured,
-	getGfxEditorCheckout,
+	getGfxEditorRoot,
 	getIngestMediaRoot,
 	getPreviewBaseUrl,
 	getWhisperUrl,
@@ -37,9 +38,11 @@ export function registerConfigRoutes(app: Application): void {
 			gfxEditorBaseUrl: getGfxEditorBaseUrl(),
 			whisperUrl: getWhisperUrl() ?? '',
 			ingestMediaRoot: getIngestMediaRoot(),
-			// Advertise the editor only when its settings persistence is also
-			// available — the /preview mount itself stays up either way.
-			gfxEditorAvailable: hasGfxEditorSettings(getGfxEditorCheckout()),
+			// Advertise the editor only when real templates and settings persistence
+			// are available — the /preview mount itself stays up either way.
+			gfxEditorAvailable: Boolean(
+				getDemoAssetsRepoRoot() && hasGfxEditorSettings(getGfxEditorRoot())
+			),
 			gfxEditorConfigured: isGfxEditorConfigured()
 		})
 	})

@@ -207,10 +207,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								<Form.Text className="text-muted">
-									URL of the demo-assets graphics editor (<code>npm run preview</code> in
-									sofie-demo-assets, default port 8080). Shown in the GFX preview panel's Editor
-									tab — the piece's template and data are deep-linked into it. Overrides{' '}
-									<code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
+									Optional external graphics editor URL. Leave empty to use the bundled
+									same-origin editor at <code>/preview</code> when templates are available. Shown in
+									the GFX preview panel's Editor tab — the piece's template and data are deep-linked
+									into it. Overrides <code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />
