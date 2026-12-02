@@ -357,6 +357,60 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 					)}
 				/>
 
+				<form.Field
+					name="dailyClonePastDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyClonePastDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Backfill: keep this many days before today generated (0–30, default 0).
+									Missing past days are cloned on any scheduler tick.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
+				<form.Field
+					name="dailyCloneAheadDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyCloneAheadDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Ahead: pre-generate this many days after today (0–30, default 0).
+									Future days are cloned on any scheduler tick.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
 				<hr className="my-4" />
 				<h3 className="h5">Script timing &amp; editorial</h3>
 				<p className="text-muted small">

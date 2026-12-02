@@ -25,6 +25,8 @@ const LABELS: Record<string, string> = {
 	dailyTemplateRundownId: 'Daily template rundown',
 	dailyCloneTime: 'Daily clone time',
 	dailyCloneTimezone: 'Daily clone timezone',
+	dailyClonePastDays: 'Days to keep generated (past)',
+	dailyCloneAheadDays: 'Days to pre-generate (ahead)',
 	scriptCps: 'Script reading speed (CPS)',
 	iluDurationMode: 'AUTO take after duration (site default)',
 	durationMode: 'AUTO take after duration',

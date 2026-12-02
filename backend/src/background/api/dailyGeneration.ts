@@ -16,7 +16,8 @@ import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
 	getDailyGeneratedDate,
 	hasDailyCloneTimePassed,
-	isValidIanaTimeZone
+	isValidIanaTimeZone,
+	offsetDateString
 } from '../dailyGenerationTime'
 
 export {
@@ -632,6 +633,12 @@ export type GenerateDailyOptions = {
 	logger?: GenerationLogger
 	/** Internal: bounds race-retry recursion. */
 	_retryDepth?: number
+	/**
+	 * Generate for an explicit calendar date (`YYYY-MM-DD` in the clone timezone)
+	 * instead of today. The clone-time gate applies to today's date only — past
+	 * (backfill) and future (ahead) dates generate on any tick.
+	 */
+	dateOverride?: string
 }
 
 /**
@@ -655,6 +662,9 @@ export async function generateDailyRundownIfNeeded(
 		throw new Error(`Invalid dailyCloneTimezone: ${timezone}`)
 	}
 
+	const todayDate = getDailyGeneratedDate(now, timezone)
+	const generatedDate = options.dateOverride ?? todayDate
+
 	const cloneTime = settings.dailyCloneTime?.trim()
 	if (!options.force) {
 		if (!cloneTime) {
@@ -663,7 +673,7 @@ export async function generateDailyRundownIfNeeded(
 		if (!DAILY_CLONE_TIME_RE.test(cloneTime)) {
 			throw new Error(`Invalid dailyCloneTime: ${cloneTime}`)
 		}
-		if (!hasDailyCloneTimePassed(now, cloneTime, timezone)) {
+		if (generatedDate === todayDate && !hasDailyCloneTimePassed(now, cloneTime, timezone)) {
 			return null
 		}
 	}
@@ -671,8 +681,6 @@ export async function generateDailyRundownIfNeeded(
 	await assertTemplateRundown(templateId)
 
 	reconcileForeignTimezoneInProgress(templateId, timezone, now)
-
-	const generatedDate = getDailyGeneratedDate(now, timezone)
 
 	const existing = readDailyGenerationRow(templateId, generatedDate, timezone)
 	if (existing) {
@@ -898,4 +906,66 @@ export async function generateConfiguredDailyRundownIfNeeded(
 	}
 
 	return generateDailyRundownIfNeeded(templateId, { ...options, settings })
+}
+
+export type DailyRangeGenerationResult = {
+	generatedDate: string
+	result: DailyGenerationResult | null
+	error?: string
+}
+
+/**
+ * Ensure generated rundowns exist for the whole configured window around today:
+ * `dailyClonePastDays` backfill days through `dailyCloneAheadDays` pre-generated
+ * days. Each date is idempotent on its own (dailyGenerations PK), errors in one
+ * date do not block the others. Returns one entry per date in the window.
+ */
+export async function generateConfiguredDailyRundownRangeIfNeeded(
+	options: GenerateDailyOptions = {}
+): Promise<DailyRangeGenerationResult[] | null> {
+	const settings =
+		options.settings ??
+		(await settingsMutations.read()).result ??
+		({} as ApplicationSettings)
+
+	const templateId = settings.dailyTemplateRundownId?.trim()
+	if (!templateId) {
+		return null
+	}
+	if (!settings.dailyCloneTime?.trim() && !options.force) {
+		return null
+	}
+
+	const logger = options.logger ?? defaultLogger
+	const now = options.now ?? new Date()
+	const timezone = settings.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
+	const todayDate = getDailyGeneratedDate(now, timezone)
+	const pastDays = settings.dailyClonePastDays ?? 0
+	const aheadDays = settings.dailyCloneAheadDays ?? 0
+
+	const results: DailyRangeGenerationResult[] = []
+	for (let offset = -pastDays; offset <= aheadDays; offset++) {
+		const generatedDate = offsetDateString(todayDate, offset)
+		try {
+			const result = await generateDailyRundownIfNeeded(templateId, {
+				...options,
+				now,
+				settings,
+				dateOverride: generatedDate
+			})
+			results.push({ generatedDate, result })
+		} catch (error) {
+			logger.error('Daily range generation failed for date', {
+				generatedDate,
+				sourceTemplateId: templateId,
+				error: error instanceof Error ? error.message : String(error)
+			})
+			results.push({
+				generatedDate,
+				result: null,
+				error: error instanceof Error ? error.message : String(error)
+			})
+		}
+	}
+	return results
 }

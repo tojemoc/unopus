@@ -372,6 +372,18 @@ export interface ApplicationSettings {
 	 */
 	dailyCloneTimezone?: string
 	/**
+	 * Days before today to keep generated from the daily template (backfill, 0–30).
+	 * Missing past days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyClonePastDays?: number
+	/**
+	 * Days after today to pre-generate from the daily template (0–30).
+	 * Future days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyCloneAheadDays?: number
+	/**
 	 * Default characters-per-second for script reading-time estimates.
 	 * Users can override with a personal CPS on their account (null = use this default).
 	 */
