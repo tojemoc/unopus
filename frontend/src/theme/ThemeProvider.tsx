@@ -6,6 +6,8 @@ import {
 	resolveTheme,
 	type ThemeMode
 } from './theme'
+import { useAppDispatch, useAppSelector } from '~/store/app'
+import { updateMyProfile } from '~/store/auth'
 
 type ThemeContextValue = {
 	theme: ThemeMode
@@ -16,11 +18,23 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+	const dispatch = useAppDispatch()
+	const userId = useAppSelector((s) => s.auth.user?.id)
+	const accountTheme = useAppSelector((s) => s.auth.user?.theme)
 	const [theme, setThemeState] = useState<ThemeMode>(() => resolveTheme())
 
 	useEffect(() => {
 		applyThemeToDocument(theme)
 	}, [theme])
+
+	// The account theme is the source of truth once known — it follows the user
+	// across browsers. localStorage stays as the pre-login flash-free cache.
+	useEffect(() => {
+		if (accountTheme === 'dark' || accountTheme === 'light') {
+			persistThemePreference(accountTheme)
+			setThemeState(accountTheme)
+		}
+	}, [accountTheme])
 
 	const value = useMemo(
 		() => ({
@@ -28,14 +42,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 			setTheme: (next: ThemeMode) => {
 				persistThemePreference(next)
 				setThemeState(next)
+				if (userId) {
+					void dispatch(updateMyProfile({ theme: next })).catch(() => undefined)
+				}
 			},
 			toggle: () => {
 				const next = getToggledTheme(theme)
 				persistThemePreference(next)
 				setThemeState(next)
+				if (userId) {
+					void dispatch(updateMyProfile({ theme: next })).catch(() => undefined)
+				}
 			}
 		}),
-		[theme]
+		[theme, userId, dispatch]
 	)
 
 	return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

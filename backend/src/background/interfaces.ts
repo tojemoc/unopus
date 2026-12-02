@@ -207,8 +207,9 @@ export interface TypeManifest {
 	/** Show this type on segment/part creation toolbars */
 	showInToolbar?: boolean
 	/**
-	 * When true, this piece type is tech-only: hidden from Viewer/Editor toolbars
-	 * and script cues unless the user is Tech Admin or Admin.
+	 * Legacy flag on tech piece types (Cam, WIPE, …). Visibility is no longer
+	 * role-gated; it only forces the type into the toolbar regardless of any
+	 * stale showInToolbar:false left in the DB.
 	 */
 	techOnly?: boolean
 	/**

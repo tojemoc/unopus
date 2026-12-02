@@ -1,4 +1,7 @@
 /**
- * Frontend re-export for story-row script excerpt preference resolution.
+ * Frontend re-export for story-row script text mode resolution.
  */
-export { resolveShowPartScriptExcerpt } from '~backend/background/scriptExcerptPreference'
+export {
+	resolveScriptRowTextMode,
+	type ScriptRowTextMode
+} from '~backend/background/scriptExcerptPreference'

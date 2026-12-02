@@ -11,7 +11,6 @@ import { useAppSelector } from '~/store/app'
 import { resolvePieceName } from '~/util/pieceName'
 import { getPieceReadinessState } from './sidebar/partRow'
 import { ReadinessBadge } from './readinessBadge'
-import { canSeeTechPieces } from '~/util/roles'
 
 const L3D_DRAG_TYPE = 'application/x-sofie-piece-id'
 
@@ -134,13 +133,7 @@ export function ScriptPieceFlow({
 	draggable?: boolean
 }) {
 	const manifests = useAppSelector((s) => s.typeManifests.manifests)
-	const role = useAppSelector((s) => s.auth.user?.role)
-	const seeTech = canSeeTechPieces(role)
-	const visiblePieces = pieces.filter((piece) => {
-		const manifest = findTypeManifest(manifests, piece.pieceType, TypeManifestEntity.Piece)
-		return seeTech || !manifest?.techOnly
-	})
-	const ordered = sortPiecesByScriptOffset(visiblePieces, script.length)
+	const ordered = sortPiecesByScriptOffset(pieces, script.length)
 	const [dragOverOffset, setDragOverOffset] = useState<number | null>(null)
 	const dragPieceIdRef = useRef<string | null>(null)
 

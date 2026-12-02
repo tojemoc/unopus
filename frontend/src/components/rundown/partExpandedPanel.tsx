@@ -17,7 +17,6 @@ import { usePresenceFocus } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { syncWeatherFromImeteo } from '~/lib/weatherApi'
-import { canSeeTechPieces } from '~/util/roles'
 
 const L3D_VARIANT_LABELS: Record<string, string> = {
 	'l3d-headline': 'Headline',
@@ -53,7 +52,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 	const userScriptCps = useAppSelector((s) => s.auth.user?.scriptCps)
 	const settingsCps = useAppSelector((s) => s.settings.settings?.scriptCps)
 	const scriptCps = resolveEffectiveScriptCps({ userScriptCps, settingsCps })
-	const includeTech = canSeeTechPieces(userRole)
 
 	const [name, setName] = useState(livePart.name)
 	const [script, setScript] = useState(livePart.script ?? '')
@@ -91,12 +89,8 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		[pieces, expandedPieceId]
 	)
 
-	const addableTypes = toolbarManifests(manifests, TypeManifestEntity.Piece, {
-		includeTechOnly: includeTech
-	})
-	const l3dVariants = toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d', {
-		includeTechOnly: includeTech
-	})
+	const addableTypes = toolbarManifests(manifests, TypeManifestEntity.Piece)
+	const l3dVariants = toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d')
 
 	const savePart = async () => {
 		if (readOnly) return
@@ -255,7 +249,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 						</span>
 					) : (
 						<>
-							{hasWeatherPiece && includeTech && (
+							{hasWeatherPiece && (
 								<Button
 									size="sm"
 									variant="outline-info"

@@ -33,22 +33,13 @@ describe('toolbarManifests', () => {
 		piece({ id: 'l3d-tema', shortName: 'L3DT', toolbarGroup: 'l3d', showInToolbar: false })
 	]
 
-	it('hides techOnly and showInToolbar:false for editors', () => {
+	it('shows techOnly types for everyone, even when showInToolbar is false', () => {
 		const ids = toolbarManifests(manifests as never, 'piece' as never).map((m) => m.id)
-		assert.deepEqual(ids, ['video'])
-	})
-
-	it('shows techOnly for tech admins even when showInToolbar is false', () => {
-		const ids = toolbarManifests(manifests as never, 'piece' as never, {
-			includeTechOnly: true
-		}).map((m) => m.id)
 		assert.deepEqual(ids.sort(), ['camera', 'video', 'wipe'])
 	})
 
-	it('keeps non-tech showInToolbar:false hidden for tech admins', () => {
-		const ids = toolbarManifests(manifests as never, 'piece' as never, {
-			includeTechOnly: true
-		}).map((m) => m.id)
+	it('keeps non-tech showInToolbar:false hidden', () => {
+		const ids = toolbarManifests(manifests as never, 'piece' as never).map((m) => m.id)
 		assert.ok(!ids.includes('vo'))
 	})
 })

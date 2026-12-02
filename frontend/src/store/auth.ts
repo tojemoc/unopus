@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import type { AuthUser } from '~/lib/authApi'
+import type { AuthUser, ScriptRowTextMode, UserTheme } from '~/lib/authApi'
 import * as authApi from '~/lib/authApi'
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'unauthenticated'
@@ -38,7 +38,11 @@ export const logout = createAsyncThunk('auth/logout', async () => {
 export const updateMyProfile = createAsyncThunk(
 	'auth/updateMyProfile',
 	async (
-		payload: { scriptCps?: number | null; showPartScriptExcerpt?: boolean | null },
+		payload: {
+			scriptCps?: number | null
+			scriptRowTextMode?: ScriptRowTextMode | null
+			theme?: UserTheme | null
+		},
 		{ rejectWithValue }
 	) => {
 		try {

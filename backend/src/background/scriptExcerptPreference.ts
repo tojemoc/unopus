@@ -1,21 +1,34 @@
 /**
- * Story-row script excerpt visibility.
+ * Story-row script text display mode.
  *
- * Built-in default: ON.
- * ApplicationSettings.showPartScriptExcerpt overwrites that site default.
- * Per-account AuthUser.showPartScriptExcerpt overrides the site default when set
+ * 'none'    — no script text in the collapsed story row.
+ * 'excerpt' — one-line excerpt (úryvok) of the script.
+ * 'full'    — full script text (no pieces) in the collapsed story row.
+ *
+ * Built-in default: 'excerpt'.
+ * ApplicationSettings.showPartScriptExcerpt (boolean) sets the site default
+ * between 'excerpt' (on) and 'none' (off).
+ * Per-account AuthUser.scriptRowTextMode overrides the site default when set
  * (null/undefined → follow site).
  */
 
+export type ScriptRowTextMode = 'none' | 'excerpt' | 'full'
+
+export const SCRIPT_ROW_TEXT_MODES: ScriptRowTextMode[] = ['none', 'excerpt', 'full']
+
+export function isScriptRowTextMode(value: unknown): value is ScriptRowTextMode {
+	return value === 'none' || value === 'excerpt' || value === 'full'
+}
+
 /**
- * Resolve whether the PART/story row should show a one-line script excerpt.
+ * Resolve the effective script text mode for PART/story rows.
  */
-export function resolveShowPartScriptExcerpt(
-	userPreference: boolean | null | undefined,
+export function resolveScriptRowTextMode(
+	userPreference: ScriptRowTextMode | null | undefined,
 	siteDefault: boolean | null | undefined
-): boolean {
-	if (userPreference === true || userPreference === false) {
+): ScriptRowTextMode {
+	if (isScriptRowTextMode(userPreference)) {
 		return userPreference
 	}
-	return siteDefault !== false
+	return siteDefault !== false ? 'excerpt' : 'none'
 }

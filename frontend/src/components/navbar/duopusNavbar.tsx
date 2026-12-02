@@ -203,6 +203,16 @@ function RundownTimingCenter({ rundown }: { rundown: Rundown }) {
 					</span>
 					<span className="timing-cell__value">{duration}</span>
 				</div>
+				<div className="timing-cell">
+					<span className="timing-cell__label">
+						<IconClock size={11} />
+						<span className="timing-cell__label-full">Actual duration</span>
+						<span className="timing-cell__label-short" aria-hidden="true">
+							Act
+						</span>
+					</span>
+					<span className="timing-cell__value">{toTime(actualDuration)}</span>
+				</div>
 				<div className={`timing-cell${diffNegative ? ' timing-cell--alert' : ''}`}>
 					<span className="timing-cell__label">
 						<IconDiff size={11} />

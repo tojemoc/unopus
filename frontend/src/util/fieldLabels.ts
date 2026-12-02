@@ -29,7 +29,7 @@ const LABELS: Record<string, string> = {
 	iluDurationMode: 'AUTO take after duration (site default)',
 	durationMode: 'AUTO take after duration',
 	showPartScriptExcerpt: 'Show script excerpt in story row (site default)',
-	showPartScriptExcerptProfile: 'Show script excerpt in story row',
+	showPartScriptExcerptProfile: 'Script text in story row',
 	skipStatusUnlessEditorChecked: 'Show Skipped status unless editor-checked',
 	requireEditorCheckForAir: 'Require editor check before on-air',
 	ignoreCoreContentStatus: 'Ignore Sofie media status (sync rundown only)',
