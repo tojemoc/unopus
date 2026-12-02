@@ -293,6 +293,8 @@ $('apply-json').addEventListener('click', () => {
     const parsed = JSON.parse($('json').value)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Dáta musia byť JSON objekt')
     payloads[selected.id] = parsed
+    const jsonOverrides = overrides[selected.id] || (overrides[selected.id] = {})
+    for (const key of Object.keys(parsed)) jsonOverrides[key] = true
     renderFields()
     persist()
     command('update')
@@ -300,6 +302,7 @@ $('apply-json').addEventListener('click', () => {
 })
 $('defaults').addEventListener('click', () => {
   payloads[selected.id] = structuredClone(selected.data)
+  delete overrides[selected.id]
   renderFields()
   persist()
   command('update')

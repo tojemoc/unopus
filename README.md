@@ -191,6 +191,8 @@ location /fonts/ {
 }
 location /events {
     proxy_pass http://127.0.0.1:3010;
+    # SSE reload events must not sit in the proxy buffer
+    proxy_buffering off;
 }
 
 # API and sockets still proxy to the Node backend on 3010

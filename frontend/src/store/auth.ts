@@ -47,9 +47,18 @@ export const updateMyProfile = createAsyncThunk(
 			scriptRowTextMode?: ScriptRowTextMode | null
 			theme?: UserTheme | null
 		},
-		{ rejectWithValue }
+		{ rejectWithValue, getState }
 	) => {
-		const request = updateChain.then(() => authApi.updateMyProfile(payload))
+		// Capture the session identity at dispatch time; a queued save must not
+		// run under a different account after logout/login.
+		const sessionUserId = (getState() as { auth: AuthState }).auth.user?.id
+		const request = updateChain.then(() => {
+			const currentUserId = (getState() as { auth: AuthState }).auth.user?.id
+			if (!currentUserId || currentUserId !== sessionUserId) {
+				throw new Error('session-changed')
+			}
+			return authApi.updateMyProfile(payload)
+		})
 		updateChain = request.catch(() => undefined)
 		try {
 			return await request
@@ -107,6 +116,8 @@ const authSlice = createSlice({
 				state.error = null
 			})
 			.addCase(updateMyProfile.rejected, (state, action) => {
+				// Session-changed skips are control flow, not user-facing errors.
+				if (action.payload === 'session-changed') return
 				state.error = (action.payload as string) ?? 'Profile update failed'
 			})
 	}
