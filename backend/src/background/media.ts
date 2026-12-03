@@ -17,7 +17,7 @@ const DEFAULT_SUBDIR = 'clips'
 const DEFAULT_PREVIEW_BASE_URL = '/demo-assets'
 /** Subfolder under ingest media root for copied GFX HTML templates (NAS-friendly). */
 export const GFX_TEMPLATES_INGEST_SUBDIR = 'gfx-templates'
-const VIDEO_EXTENSIONS = /\.(mp4|mov|mxf|mkv|webm|m4v|avi)$/i
+const PROBABLE_MEDIA_EXTENSIONS = /\.(mp4|mov|mxf|mkv|webm|m4v|avi|wav)$/i
 
 /**
  * Get the absolute path to the ingest media root directory.
@@ -298,7 +298,7 @@ function normalizePreviewBaseUrlForClient(url: string): string {
 function resolveIngestSubdir(subdir: string): string {
 	const ingestRoot = path.resolve(getIngestMediaRoot())
 	const safeSubdir = subdir.replace(/[/\\]/g, '')
-	const targetDir = path.resolve(ingestRoot, safeSubdir)
+	const targetDir = path.resolve(ingestRoot, toPhysicalMediaPath(safeSubdir))
 
 	if (!targetDir.startsWith(ingestRoot + path.sep) && targetDir !== ingestRoot) {
 		throw new Error('Invalid media path')
@@ -330,6 +330,17 @@ function readRundownExpectedStartTimeSync(rundownId: string): number | undefined
 
 /** NAS project ordering folder inside `<yy>_PROJEKTY` — fixed per show. */
 const NAS_PROJECT_FOLDER = '016_Spravy_360s'
+/** Physical NAS subtree for persistent media; piece payloads keep flat logical paths. */
+const NAS_PERSISTENT_MEDIA_FOLDER = '99_TECH/01_CCG_INGEST'
+const PERSISTENT_MEDIA_SUBDIRS = new Set(['loops', 'wipes', 'assets'])
+
+function toPhysicalMediaPath(normalizedRelativePath: string): string {
+	const firstSegment = normalizedRelativePath.split('/', 1)[0]
+	if (!PERSISTENT_MEDIA_SUBDIRS.has(firstSegment)) {
+		return normalizedRelativePath
+	}
+	return path.posix.join(NAS_PERSISTENT_MEDIA_FOLDER, normalizedRelativePath)
+}
 /**
  * Broadcast-day folders follow the studio timezone regardless of host TZ, so
  * the rundown editor and the NAS-side folder cron agree on the day boundary.
@@ -372,7 +383,8 @@ function getRundownBroadcastDayPath(rundownId: string): string {
  * Get the absolute path to the media folder for a rundown.
  * `clips` lives in the NAS project tree `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>/`
  * (created by scripts/create-daily-clips-folder.sh — the mount may be read-only
- * here); other subdirs (loops/wipes/assets) stay flat.
+ * here); loops/wipes/assets keep flat logical paths but are read from the
+ * persistent NAS subtree so Caspar can mirror the logical layout locally.
  */
 function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
 	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
@@ -400,7 +412,7 @@ function getRelativeRundownMediaFolder(rundownId: string, subdir: string): strin
 export function resolveMediaAbsolutePath(relativePath: string): string {
 	const ingestRoot = path.resolve(getIngestMediaRoot())
 	const normalized = relativePath.replace(/^\/+/, '').replace(/\\/g, '/')
-	const absolute = path.resolve(ingestRoot, normalized)
+	const absolute = path.resolve(ingestRoot, toPhysicalMediaPath(normalized))
 
 	if (!absolute.startsWith(ingestRoot + path.sep) && absolute !== ingestRoot) {
 		throw new Error(`Invalid media path: ${relativePath}`)
@@ -657,7 +669,7 @@ export function resetFfprobeAvailabilityCacheForTests(): void {
  * Probe clip duration in seconds via ffprobe. Returns undefined when unavailable.
  */
 export async function probeMediaDurationSeconds(absolutePath: string): Promise<number | undefined> {
-	if (!VIDEO_EXTENSIONS.test(absolutePath)) {
+	if (!PROBABLE_MEDIA_EXTENSIONS.test(absolutePath)) {
 		return undefined
 	}
 

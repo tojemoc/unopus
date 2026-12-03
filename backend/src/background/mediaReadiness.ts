@@ -1,5 +1,4 @@
 import fs from 'fs/promises'
-import path from 'path'
 import type { CorePieceContentStatus } from './coreContentStatus'
 import {
 	ManifestFieldType,
@@ -11,23 +10,11 @@ import {
 	type RundownReadiness,
 	type TypeManifest
 } from './interfaces'
-import { getIngestMediaRoot } from './media'
+import { resolveMediaAbsolutePath } from './media'
 import { findTypeManifest } from './manifestMaterialize'
 import { resolveSourceEnabled, trimSourceText } from './sourcePayload'
 
 const PATH_LOOKUP_CONCURRENCY = 8
-
-function resolveMediaAbsolutePath(relativePath: string): string {
-	const ingestRoot = path.resolve(getIngestMediaRoot())
-	const normalized = relativePath.replace(/^\/+/, '').replace(/\\/g, '/')
-	const absolute = path.resolve(ingestRoot, normalized)
-
-	if (!absolute.startsWith(ingestRoot + path.sep) && absolute !== ingestRoot) {
-		throw new Error(`Invalid media path: ${relativePath}`)
-	}
-
-	return absolute
-}
 
 async function fileExists(filePath: string): Promise<boolean> {
 	try {

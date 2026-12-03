@@ -10,7 +10,8 @@ import {
 	listRundownMedia,
 	pickDurationSecondsFromFfprobeJson,
 	probeRelativeMediaDurationSeconds,
-	resolveGfxTemplateRoots
+	resolveGfxTemplateRoots,
+	resolveMediaAbsolutePath
 } from './media.js'
 import { readApplicationSettingsSync } from './settingsResolver.js'
 
@@ -133,6 +134,9 @@ describe('daily clips folder', () => {
 		const day = formatClipsDayPath(new Date(start))
 		fs.mkdirSync(path.join(ingestRoot, day), { recursive: true })
 		fs.writeFileSync(path.join(ingestRoot, day, 'syn1.mp4'), 'x')
+		const physicalLoops = path.join(ingestRoot, '99_TECH/01_CCG_INGEST/loops')
+		fs.mkdirSync(physicalLoops, { recursive: true })
+		fs.writeFileSync(path.join(physicalLoops, 'bg_music_a.wav'), 'x')
 		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
 			rundownId,
 			JSON.stringify({ name: 'T', sync: false, isTemplate: false, expectedStartTime: start })
@@ -146,9 +150,18 @@ describe('daily clips folder', () => {
 				listing.files.map((f) => f.path),
 				[`${day}/syn1.mp4`]
 			)
-			// Non-clips subdirs (loops/wipes/assets) stay flat.
+			// Persistent subdirs keep flat logical paths while scanning the NAS subtree.
 			const loops = await listRundownMedia(rundownId, 'loops')
 			assert.equal(loops.folderPath, 'loops')
+			assert.equal(loops.absoluteFolderPath, physicalLoops)
+			assert.deepEqual(
+				loops.files.map((f) => f.path),
+				['loops/bg_music_a.wav']
+			)
+			assert.equal(
+				resolveMediaAbsolutePath('loops/bg_music_a.wav'),
+				path.join(physicalLoops, 'bg_music_a.wav')
+			)
 		} finally {
 			if (previousRoot === undefined) {
 				delete process.env.INGEST_MEDIA_ROOT
@@ -203,6 +216,36 @@ async function waitForCondition(check: () => boolean, timeoutMs = 1500): Promise
 }
 
 describe('probeRelativeMediaDurationSeconds cache', () => {
+	it('probes wav files through the persistent-media alias', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-wav-'))
+		const bin = path.join(ingestRoot, 'bin')
+		const physicalLoops = path.join(ingestRoot, '99_TECH/01_CCG_INGEST/loops')
+		fs.mkdirSync(bin)
+		fs.mkdirSync(physicalLoops, { recursive: true })
+		fs.writeFileSync(path.join(physicalLoops, 'bg_music_a.wav'), 'x')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh
+printf '%s' '{"format":{"duration":"12.5"}}'
+`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			assert.equal(await probeRelativeMediaDurationSeconds('loops/bg_music_a.wav'), 12.5)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
 	it('does not cache ffprobe failures', async () => {
 		const restoreSettings = clearSettingsIngestMediaRoot()
 		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-ingest-'))

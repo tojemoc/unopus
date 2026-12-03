@@ -92,15 +92,16 @@ See [sofie MEGAREPO-ASSETS-FETCH.md](https://github.com/tojemoc/sofie/blob/main/
 
 ### Media ingest layout
 
-Stage media under the ingest/Caspar media root (two levels only):
+Piece payloads store logical POSIX paths relative to the ingest/Caspar media root:
 
 ```text
-<INGEST_MEDIA_ROOT>/clips/<file>.mp4
-<INGEST_MEDIA_ROOT>/loops/<file>
-<INGEST_MEDIA_ROOT>/wipes/<file>
+<yy>_PROJEKTY/016_Spravy_360s/<MMDD>/<clip>  ← daily clips
+loops/<file>                                ← persistent loop/music
+wipes/<file>                                ← persistent wipes
+assets/<file>                               ← persistent assets
 ```
 
-Set `INGEST_MEDIA_ROOT` in `backend/.env`, or override it in **Settings → Connection**. Paths in piece payloads use POSIX form: `clips/<file>.mp4`.
+Set `INGEST_MEDIA_ROOT` in `backend/.env`, or override it in **Settings → Connection**; it must be the NAS root. On the NAS, persistent masters live under `99_TECH/01_CCG_INGEST/<loops|wipes|assets>` — the editor scans/probes/readiness-checks that physical subtree while preserving the flat logical paths above in piece payloads. Caspar should mirror the logical layout under its own media root (local flat persistent folders plus the project-tree symlink).
 
 ### GFX preview
 
