@@ -492,7 +492,7 @@
 
 	.story-row__script {
 		flex: 1 0 100%;
-		font-size: 0.7rem;
+		font-size: calc(0.85rem * var(--re-story-script-text-scale, 1));
 		font-weight: 400;
 		line-height: 1.25;
 		color: var(--re-text-muted);
@@ -505,7 +505,7 @@
 		white-space: pre-wrap;
 		overflow: visible;
 		text-overflow: unset;
-		font-size: 0.78rem;
+		font-size: calc(0.95rem * var(--re-story-script-text-scale, 1));
 		line-height: 1.35;
 	}
 

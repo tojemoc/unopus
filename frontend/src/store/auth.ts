@@ -45,6 +45,7 @@ export const updateMyProfile = createAsyncThunk(
 		payload: {
 			scriptCps?: number | null
 			scriptRowTextMode?: ScriptRowTextMode | null
+			scriptRowTextScale?: number | null
 			theme?: UserTheme | null
 		},
 		{ rejectWithValue, getState }

@@ -3,5 +3,6 @@
  */
 export {
 	resolveScriptRowTextMode,
+	resolveScriptRowTextScale,
 	type ScriptRowTextMode
 } from '~backend/background/scriptExcerptPreference'

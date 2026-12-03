@@ -2,10 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert, Button, Form } from 'react-bootstrap'
 import { DEFAULT_SCRIPT_CPS, normalizeScriptCps } from '~/util/scriptReadingTime'
-import { resolveScriptRowTextMode, type ScriptRowTextMode } from '~/util/scriptExcerptPreference'
+import {
+	resolveScriptRowTextMode,
+	resolveScriptRowTextScale,
+	type ScriptRowTextMode
+} from '~/util/scriptExcerptPreference'
 import { friendlyLabel } from '~/util/fieldLabels'
 import { useAppDispatch, useAppSelector } from '~/store/app'
 import { updateMyProfile } from '~/store/auth'
+
+const LISTED_SCRIPT_ROW_TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2]
 
 export const Route = createFileRoute('/_root/settings/profile')({
 	component: ProfileSettingsPage
@@ -29,6 +35,9 @@ function ProfileSettingsPage() {
 	const [scriptRowTextMode, setScriptRowTextMode] = useState<ScriptRowTextMode>(
 		resolveScriptRowTextMode(user?.scriptRowTextMode, siteShowScriptExcerpt)
 	)
+	const [scriptRowTextScale, setScriptRowTextScale] = useState(
+		resolveScriptRowTextScale(user?.scriptRowTextScale)
+	)
 	const [saved, setSaved] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
@@ -37,6 +46,7 @@ function ProfileSettingsPage() {
 	const accountId = user?.id
 	const accountScriptCps = user?.scriptCps
 	const accountTextMode = user?.scriptRowTextMode
+	const accountTextScale = user?.scriptRowTextScale
 	useEffect(() => {
 		if (!accountId) return
 		const usesDefault = accountScriptCps == null
@@ -47,7 +57,8 @@ function ProfileSettingsPage() {
 		setScriptRowTextMode(
 			resolveScriptRowTextMode(accountTextMode, siteShowScriptExcerpt)
 		)
-	}, [accountId, accountScriptCps, accountTextMode, siteDefaultCps, siteShowScriptExcerpt])
+		setScriptRowTextScale(resolveScriptRowTextScale(accountTextScale))
+	}, [accountId, accountScriptCps, accountTextMode, accountTextScale, siteDefaultCps, siteShowScriptExcerpt])
 
 	const onSubmit = async (e: FormEvent) => {
 		e.preventDefault()
@@ -57,7 +68,8 @@ function ProfileSettingsPage() {
 			await dispatch(
 				updateMyProfile({
 					scriptCps: useSiteDefault ? null : normalizeScriptCps(scriptCps),
-					scriptRowTextMode: useSiteExcerptDefault ? null : scriptRowTextMode
+					scriptRowTextMode: useSiteExcerptDefault ? null : scriptRowTextMode,
+					scriptRowTextScale: scriptRowTextScale === 1 ? null : scriptRowTextScale
 				})
 			).unwrap()
 			setSaved(true)
@@ -138,6 +150,31 @@ function ProfileSettingsPage() {
 					<Form.Text className="text-muted">
 						Script text shown in the collapsed story row, for your account only. Admins set
 						the site default under Connection / script timing settings.
+					</Form.Text>
+				</Form.Group>
+
+				<Form.Group className="mb-3">
+					<Form.Label htmlFor="profile-script-row-text-scale">
+						{friendlyLabel('scriptRowTextScale')}
+					</Form.Label>
+					<Form.Select
+						id="profile-script-row-text-scale"
+						value={String(scriptRowTextScale)}
+						onChange={(e) => setScriptRowTextScale(Number(e.target.value))}
+					>
+						<option value="1">Standard (100%)</option>
+						<option value="1.25">Large (125%)</option>
+						<option value="1.5">Extra large (150%)</option>
+						<option value="1.75">Huge (175%)</option>
+						<option value="2">Maximum (200%)</option>
+						{LISTED_SCRIPT_ROW_TEXT_SCALES.includes(scriptRowTextScale) ? null : (
+							<option value={String(scriptRowTextScale)}>
+								Custom ({Math.round(scriptRowTextScale * 100)}%)
+							</option>
+						)}
+					</Form.Select>
+					<Form.Text className="text-muted">
+						Scales only the excerpt/full script text in collapsed story rows, not titles or piece text.
 					</Form.Text>
 				</Form.Group>
 

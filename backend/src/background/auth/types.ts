@@ -17,6 +17,8 @@ export interface AuthUser {
 	 * null = use ApplicationSettings.showPartScriptExcerpt (built-in default 'excerpt').
 	 */
 	scriptRowTextMode?: ScriptRowTextMode | null
+	/** Personal story-row script text scale (1–2); null/invalid = standard size. */
+	scriptRowTextScale?: number | null
 	/** Personal dark/light theme; null = follow browser-local default. */
 	theme?: UserTheme | null
 }

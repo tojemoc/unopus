@@ -16,6 +16,8 @@ export interface AuthUser {
 	scriptCps?: number | null
 	/** Personal story-row script text mode; null = use site default (built-in 'excerpt'). */
 	scriptRowTextMode?: ScriptRowTextMode | null
+	/** Personal story-row script text scale (1–2); null/invalid = standard size. */
+	scriptRowTextScale?: number | null
 	/** Personal dark/light theme; null = follow browser-local default. */
 	theme?: UserTheme | null
 }
@@ -67,6 +69,7 @@ export async function logout(): Promise<void> {
 export async function updateMyProfile(payload: {
 	scriptCps?: number | null
 	scriptRowTextMode?: ScriptRowTextMode | null
+	scriptRowTextScale?: number | null
 	theme?: UserTheme | null
 }): Promise<AuthUser> {
 	const data = await request<{ user: AuthUser }>('/api/auth/me', {

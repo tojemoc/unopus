@@ -4,7 +4,11 @@ import { v4 as uuid } from 'uuid'
 import { hashPassword, verifyPassword } from './password'
 import { normalizeScriptCps } from '../scriptReadingTime'
 import type { AuthUser, SessionUser, UserRole, UserTheme } from './types'
-import { isScriptRowTextMode, type ScriptRowTextMode } from '../scriptExcerptPreference'
+import {
+	isScriptRowTextMode,
+	isScriptRowTextScale,
+	type ScriptRowTextMode
+} from '../scriptExcerptPreference'
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000
 const SESSION_COOKIE = 'duopus_session'
@@ -19,6 +23,8 @@ interface UserRow {
 	script_cps?: number | null
 	/** 'none' | 'excerpt' | 'full' | null — null means follow site default. */
 	script_row_text_mode?: string | null
+	/** 1–2 or null — null means standard collapsed-row script text size. */
+	script_row_text_scale?: number | null
 	/** 'dark' | 'light' | null — null means follow the browser-local default. */
 	theme?: string | null
 }
@@ -29,7 +35,7 @@ interface SessionRow {
 	expires_at: number
 }
 
-const USER_SELECT = `SELECT id, username, password_hash, display_name, role, active, script_cps, script_row_text_mode, theme FROM users`
+const USER_SELECT = `SELECT id, username, password_hash, display_name, role, active, script_cps, script_row_text_mode, script_row_text_scale, theme FROM users`
 
 /**
  * Rebuild the users table when it predates the v2 schema:
@@ -107,6 +113,16 @@ function migrateUsersTableV2(): void {
 		COMMIT;
 	`)
 }
+
+/** Add the scale column to existing user tables. */
+function migrateUsersScriptTextScaleColumn(): void {
+	const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>
+	if (columns.some((column) => column.name === 'script_row_text_scale')) {
+		return
+	}
+	db.exec(`ALTER TABLE users ADD COLUMN script_row_text_scale REAL`)
+}
+
 /**
  * Convert database user row to AuthUser object.
  */
@@ -119,6 +135,7 @@ function rowToUser(row: UserRow): AuthUser {
 		active: row.active === 1,
 		scriptCps: row.script_cps ?? null,
 		scriptRowTextMode: isScriptRowTextMode(row.script_row_text_mode) ? row.script_row_text_mode : null,
+		scriptRowTextScale: isScriptRowTextScale(row.script_row_text_scale) ? row.script_row_text_scale : null,
 		theme: row.theme === 'dark' || row.theme === 'light' ? row.theme : null
 	}
 }
@@ -137,6 +154,7 @@ export function initAuthTables(): void {
 			active INTEGER NOT NULL DEFAULT 1,
 			script_cps REAL,
 			script_row_text_mode TEXT,
+			script_row_text_scale REAL,
 			theme TEXT
 		);
 	`)
@@ -162,6 +180,7 @@ export function initAuthTables(): void {
 	`)
 
 	migrateUsersTableV2()
+	migrateUsersScriptTextScaleColumn()
 
 	const countRow = db.prepare(`SELECT COUNT(*) AS count FROM users`).get() as { count: number }
 	if (countRow.count === 0) {
@@ -260,7 +279,7 @@ export function getUserFromSession(sessionId: string | undefined): SessionUser |
 	const row = db
 		.prepare(
 			`
-			SELECT u.id, u.username, u.display_name, u.role, u.active, u.script_cps, u.script_row_text_mode, u.theme, s.expires_at
+			SELECT u.id, u.username, u.display_name, u.role, u.active, u.script_cps, u.script_row_text_mode, u.script_row_text_scale, u.theme, s.expires_at
 			FROM sessions s
 			JOIN users u ON u.id = s.user_id
 			WHERE s.id = ? AND s.expires_at >= ? AND u.active = 1
@@ -283,6 +302,7 @@ export function getUserFromSession(sessionId: string | undefined): SessionUser |
 		active: row.active,
 		script_cps: row.script_cps,
 		script_row_text_mode: row.script_row_text_mode,
+		script_row_text_scale: row.script_row_text_scale,
 		theme: row.theme
 	})
 }
@@ -428,6 +448,7 @@ export function updateUserProfile(
 	updates: {
 		scriptCps?: number | null
 		scriptRowTextMode?: ScriptRowTextMode | null
+		scriptRowTextScale?: number | null
 		theme?: UserTheme | null
 	}
 ): AuthUser | null {
@@ -460,6 +481,15 @@ export function updateUserProfile(
 		}
 	}
 
+	let scriptRowTextScale: number | null = existing.script_row_text_scale ?? null
+	if (updates.scriptRowTextScale !== undefined) {
+		if (updates.scriptRowTextScale === null || isScriptRowTextScale(updates.scriptRowTextScale)) {
+			scriptRowTextScale = updates.scriptRowTextScale
+		} else {
+			return null
+		}
+	}
+
 	let theme: string | null = existing.theme ?? null
 	if (updates.theme !== undefined) {
 		if (updates.theme === null || updates.theme === 'dark' || updates.theme === 'light') {
@@ -470,8 +500,8 @@ export function updateUserProfile(
 	}
 
 	db.prepare(
-		`UPDATE users SET script_cps = ?, script_row_text_mode = ?, theme = ? WHERE id = ?`
-	).run(scriptCps, scriptRowTextMode, theme, userId)
+		`UPDATE users SET script_cps = ?, script_row_text_mode = ?, script_row_text_scale = ?, theme = ? WHERE id = ?`
+	).run(scriptCps, scriptRowTextMode, scriptRowTextScale, theme, userId)
 
 	return rowToUser(
 		db.prepare(`${USER_SELECT} WHERE id = ?`).get(userId) as unknown as UserRow

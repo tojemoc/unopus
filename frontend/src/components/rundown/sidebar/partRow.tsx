@@ -21,7 +21,7 @@ import {
 } from '~/util/scriptReadingTime'
 import { resolveEffectiveIluDurationMode } from '~backend/background/storyDuration'
 import { firstScriptLine } from '~/util/scriptPreview'
-import { resolveScriptRowTextMode } from '~/util/scriptExcerptPreference'
+import { resolveScriptRowTextMode, resolveScriptRowTextScale } from '~/util/scriptExcerptPreference'
 import { resolveEditorialStatus } from '~/util/editorialStatus'
 import { requestPresenceFocus, useRowLocks } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
@@ -108,6 +108,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	)
 	const userScriptCps = useAppSelector((s) => s.auth.user?.scriptCps)
 	const userScriptRowTextMode = useAppSelector((s) => s.auth.user?.scriptRowTextMode)
+	const userScriptRowTextScale = useAppSelector((s) => s.auth.user?.scriptRowTextScale)
 	const userRole = useAppSelector((s) => s.auth.user?.role)
 	const settings = useAppSelector((s) => s.settings.settings)
 	const allPieces = useAppSelector((s) => s.pieces.pieces)
@@ -142,6 +143,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		userScriptRowTextMode,
 		settings?.showPartScriptExcerpt
 	)
+	const scriptRowTextScale = resolveScriptRowTextScale(userScriptRowTextScale)
 	const scriptText = livePart.script?.trim() ? livePart.script.trim() : null
 	const scriptPreview =
 		scriptRowTextMode === 'excerpt' ? firstScriptLine(livePart.script) : null
@@ -352,10 +354,13 @@ export function SidebarPartRow({ part }: { part: Part }) {
 						handleActivate()
 					}
 				}}
-				style={{
-					borderLeftColor: typeColour,
-					backgroundColor: typeTint(typeColour)
-				}}
+				style={
+					{
+						borderLeftColor: typeColour,
+						backgroundColor: typeTint(typeColour),
+						'--re-story-script-text-scale': String(scriptRowTextScale)
+					} as React.CSSProperties
+				}
 			>
 				<div className="col-lead">
 					<span className="story-row__grip" aria-hidden title="Drag to reorder">
