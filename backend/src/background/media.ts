@@ -335,11 +335,12 @@ const NAS_PERSISTENT_MEDIA_FOLDER = '99_TECH/01_CCG_INGEST'
 const PERSISTENT_MEDIA_SUBDIRS = new Set(['loops', 'wipes', 'assets'])
 
 function toPhysicalMediaPath(normalizedRelativePath: string): string {
-	const firstSegment = normalizedRelativePath.split('/', 1)[0]
+	const canonicalRelativePath = path.posix.normalize(normalizedRelativePath)
+	const firstSegment = canonicalRelativePath.split('/', 1)[0]
 	if (!PERSISTENT_MEDIA_SUBDIRS.has(firstSegment)) {
 		return normalizedRelativePath
 	}
-	return path.posix.join(NAS_PERSISTENT_MEDIA_FOLDER, normalizedRelativePath)
+	return path.posix.join(NAS_PERSISTENT_MEDIA_FOLDER, canonicalRelativePath)
 }
 /**
  * Broadcast-day folders follow the studio timezone regardless of host TZ, so

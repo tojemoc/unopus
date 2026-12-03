@@ -162,6 +162,10 @@ describe('daily clips folder', () => {
 				resolveMediaAbsolutePath('loops/bg_music_a.wav'),
 				path.join(physicalLoops, 'bg_music_a.wav')
 			)
+			assert.equal(
+				resolveMediaAbsolutePath('./loops/bg_music_a.wav'),
+				path.join(physicalLoops, 'bg_music_a.wav')
+			)
 		} finally {
 			if (previousRoot === undefined) {
 				delete process.env.INGEST_MEDIA_ROOT
