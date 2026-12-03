@@ -161,10 +161,10 @@ export function GfxPreview({
 		resolution?.mode === 'caspar' && previewBaseUrl && isSameOriginPreviewBase(previewBaseUrl)
 	)
 
-	// The demo-assets graphics editor deep-links a template + JSON payload via query params.
+	// The graphics editor deep-links a template + JSON payload via query params.
 	const editorUrl = useMemo(() => {
 		// Explicitly configured editor wins; otherwise fall back to the
-		// backend-hosted /preview when a usable checkout exists. The bare
+		// backend-hosted /preview when real templates are available. The bare
 		// localhost default means "no editor" — nothing is guaranteed to listen.
 		const base = gfxEditorConfigured && editorBaseUrl ? editorBaseUrl : gfxEditorAvailable ? '/preview' : null
 		if (!base || !template) {

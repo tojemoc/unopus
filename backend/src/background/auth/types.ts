@@ -1,4 +1,8 @@
-export type UserRole = 'viewer' | 'editor' | 'tech_admin' | 'admin'
+import type { ScriptRowTextMode } from '../scriptExcerptPreference'
+
+export type UserRole = 'viewer' | 'editor' | 'admin'
+
+export type UserTheme = 'dark' | 'light'
 
 export interface AuthUser {
 	id: string
@@ -9,10 +13,12 @@ export interface AuthUser {
 	/** Personal script CPS; null = use site default from ApplicationSettings. */
 	scriptCps?: number | null
 	/**
-	 * Personal story-row script excerpt preference.
-	 * null = use ApplicationSettings.showPartScriptExcerpt (built-in default ON).
+	 * Personal story-row script text mode ('none' | 'excerpt' | 'full').
+	 * null = use ApplicationSettings.showPartScriptExcerpt (built-in default 'excerpt').
 	 */
-	showPartScriptExcerpt?: boolean | null
+	scriptRowTextMode?: ScriptRowTextMode | null
+	/** Personal dark/light theme; null = follow browser-local default. */
+	theme?: UserTheme | null
 }
 
 export interface SessionUser extends AuthUser {}

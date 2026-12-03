@@ -31,15 +31,13 @@ export function normalizeTypeId(
 export function toolbarManifests(
 	manifests: TypeManifest[] | null | undefined,
 	entityType: TypeManifestEntity,
-	options?: { includeTechOnly?: boolean }
 ): TypeManifest[] {
-	const includeTech = options?.includeTechOnly === true
 	return (
 		manifests
 			?.filter((m) => m.entityType === entityType)
-			// techOnly visibility is role-gated only — ignore stale showInToolbar:false
+			// techOnly types are always in the toolbar — ignore stale showInToolbar:false
 			// left in the DB from older asset pins.
-			.filter((m) => (m.techOnly ? includeTech : m.showInToolbar !== false))
+			.filter((m) => (m.techOnly ? true : m.showInToolbar !== false))
 			// Grouped types (e.g. L3D) get their own toolbar control.
 			.filter((m) => !m.toolbarGroup) ?? []
 	)
@@ -50,13 +48,10 @@ export function toolbarGroupedManifests(
 	manifests: TypeManifest[] | null | undefined,
 	entityType: TypeManifestEntity,
 	groupId: string,
-	options?: { includeTechOnly?: boolean }
 ): TypeManifest[] {
-	const includeTech = options?.includeTechOnly === true
 	return (
 		manifests
 			?.filter((m) => m.entityType === entityType)
-			.filter((m) => m.toolbarGroup === groupId)
-			.filter((m) => (m.techOnly ? includeTech : true)) ?? []
+			.filter((m) => m.toolbarGroup === groupId) ?? []
 	)
 }

@@ -31,6 +31,7 @@ export {
 	resolveWipeCutPointMs,
 	resolveWipeCutPointSeconds,
 	formatSecondsPrecise,
+	roundDurationSecondsForDisplay,
 	formatSecondsClock,
 	parseDurationClockInput,
 	findNearDuplicateMediaNames

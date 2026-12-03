@@ -32,8 +32,8 @@ export const SCRIPT_DURATION_MARKER_PIECE_TYPES = new Set(['l3d-sjv', 'l3d-sport
  */
 export const MEDIA_DURATION_PART_TYPES = new Set(['syn', 'vo', 'vt'])
 
-/** Part types that may request Sofie `autoNext` when their duration mode is AUTO. */
-export const AUTO_NEXT_PART_TYPES = new Set(['syn', 'sjv', 'sport'])
+/** Part types with a user-toggleable AUTO take. Intro/Outro are forced by manifests; SJV/ŠPORT are manual reads. */
+export const AUTO_NEXT_PART_TYPES = new Set(['syn'])
 
 /**
  * Normalize characters-per-second to a valid range (5-40), with fallback to default.
@@ -108,10 +108,21 @@ export function partUsesScriptDuration(
 }
 
 /**
- * Check if the part type can request Sofie `autoNext`.
- * ILU / DoubleBox stay manual by design; SYN uses media length, SJV/ŠPORT script time.
+ * Check if the part can request Sofie `autoNext`.
+ * ILU / DoubleBox / SJV / ŠPORT stay manual by design. A SYN carrying an
+ * `l3d-sjv`/`l3d-sport` marker is one of those manual reads too, not a clip AUTO.
  */
-export function partSupportsAutoNext(partType: string | undefined | null): boolean {
+export function partSupportsAutoNext(
+	partType: string | undefined | null,
+	pieceTypes?: Iterable<string> | null
+): boolean {
+	if (pieceTypes) {
+		for (const pieceType of pieceTypes) {
+			if (SCRIPT_DURATION_MARKER_PIECE_TYPES.has((pieceType ?? '').trim().toLowerCase())) {
+				return false
+			}
+		}
+	}
 	return AUTO_NEXT_PART_TYPES.has((partType ?? '').trim().toLowerCase())
 }
 

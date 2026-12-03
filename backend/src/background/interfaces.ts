@@ -94,7 +94,7 @@ export interface Part extends IHasPayload {
 	duration?: number | null
 	/**
 	 * Per-story override of site `iluDurationMode` for AUTO-capable parts
-	 * (SYN / SJV / ŠPORT).
+	 * (SYN).
 	 * `auto` → Sofie may `autoNext` after the resolved duration.
 	 * `manual` → until next take (no autoNext), even when On air duration is set.
 	 * Undefined/null → use ApplicationSettings.iluDurationMode
@@ -207,8 +207,9 @@ export interface TypeManifest {
 	/** Show this type on segment/part creation toolbars */
 	showInToolbar?: boolean
 	/**
-	 * When true, this piece type is tech-only: hidden from Viewer/Editor toolbars
-	 * and script cues unless the user is Tech Admin or Admin.
+	 * Legacy flag on tech piece types (Cam, WIPE, …). Visibility is no longer
+	 * role-gated; it only forces the type into the toolbar regardless of any
+	 * stale showInToolbar:false left in the DB.
 	 */
 	techOnly?: boolean
 	/**
@@ -272,7 +273,7 @@ export interface MediaFileEntry {
 	path: string
 	size?: number
 	mtime?: number
-	/** Clip duration in seconds when ffprobe succeeds. */
+	/** Unrounded probed clip duration in seconds when ffprobe succeeds. */
 	durationSeconds?: number
 	/**
 	 * Package Manager confirmation for this file on the active rundown.
@@ -371,12 +372,24 @@ export interface ApplicationSettings {
 	 */
 	dailyCloneTimezone?: string
 	/**
+	 * Days before today to keep generated from the daily template (backfill, 0–30).
+	 * Missing past days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyClonePastDays?: number
+	/**
+	 * Days after today to pre-generate from the daily template (0–30).
+	 * Future days are cloned on any scheduler tick regardless of `dailyCloneTime`.
+	 * Default 0 — today only.
+	 */
+	dailyCloneAheadDays?: number
+	/**
 	 * Default characters-per-second for script reading-time estimates.
 	 * Users can override with a personal CPS on their account (null = use this default).
 	 */
 	scriptCps?: number
 	/**
-	 * When `auto`, AUTO-capable parts (SYN / SJV / ŠPORT) export `autoNext: true`
+	 * When `auto`, AUTO-capable parts (SYN) export `autoNext: true`
 	 * so Sofie can take after their resolved duration (media for SYN, script for
 	 * SJV/ŠPORT). ILU / DoubleBox are manual by design.
 	 * When `manual`, duration is still sent but auto-take is not requested (until next take).

@@ -7,7 +7,12 @@ import {
 	fetchRundownMedia
 } from '~/lib/mediaApi'
 import type { MediaFileEntry } from '~backend/background/interfaces'
-import { findNearDuplicateMediaNames, formatSecondsClock } from '~/util/pieceDuration'
+import {
+	findNearDuplicateMediaNames,
+	formatSecondsClock,
+	formatSecondsPrecise,
+	roundDurationSecondsForDisplay
+} from '~/util/pieceDuration'
 
 const MEDIA_POLL_MS = 10_000
 
@@ -21,7 +26,7 @@ function formatMediaOptionLabel(file: MediaFileEntry): string {
 		statusText = reason ? `not confirmed: ${reason}` : 'not confirmed'
 	}
 	if (file.durationSeconds) {
-		return `${file.name} (${formatSecondsClock(file.durationSeconds)}) (${statusText})`
+		return `${file.name} (${formatSecondsClock(roundDurationSecondsForDisplay(file.durationSeconds))}) (${statusText})`
 	}
 	return `${file.name} (${statusText})`
 }
@@ -317,7 +322,8 @@ export function MediaPickerField({
 						</span>
 					) : typeof lastProbeSeconds === 'number' ? (
 						<span className="text-success">
-							Source length: {formatSecondsClock(lastProbeSeconds)} ({lastProbeSeconds}s)
+							Source length: {formatSecondsClock(roundDurationSecondsForDisplay(lastProbeSeconds))}{' '}
+							({formatSecondsPrecise(roundDurationSecondsForDisplay(lastProbeSeconds))})
 						</span>
 					) : value?.trim() ? (
 						<span className="text-muted">Pick a clip to measure Source length</span>

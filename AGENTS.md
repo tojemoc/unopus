@@ -100,16 +100,19 @@ ref alone. Megarepo contract:
 - Local accounts in SQLite (`authStore.ts`): scrypt-hashed passwords, `timingSafeEqual`,
   UUID session ids, `HttpOnly` + `SameSite=Strict` cookies (`Secure` behind
   `SESSION_COOKIE_SECURE`).
-- Roles: `admin` / `editor` / `tech_admin` / `viewer` (`auth/roles.ts`). `tech_admin` can
-  edit rundowns (`canEditRundown`) and view tech-only pieces (`canSeeTechPieces` — Cam,
-  WIPE, …). Socket mutations go through `forbidRundownMutation`
+- Roles: `admin` / `editor` / `viewer` (`auth/roles.ts`); the old `tech_admin` role is gone
+  (migrated to `editor`, tech-only piece visibility is no longer role-gated). Socket
+  mutations go through `forbidRundownMutation`
   (`backend/src/background/auth/roles.ts`); REST routes mostly check only that a session exists —
   **known gap**: `settings`, `typeManifests`, and `playlists` socket channels
   (`registerPlaylistsHandlers` permits viewer update/delete without the guard), and
   mutation REST routes (daily-generation, weather sync, media ensure-folder) lack role
   checks. Treat any new mutation endpoint as needing an explicit role gate until those
   are fixed.
-- Socket.IO authenticates via the session cookie in middleware; `socketServer.ts` logs every
+- Socket.IO authenticates via the session cookie in middleware **at connect time** — the
+  frontend must re-handshake (`reauthenticateSocket()` in `lib/socket.ts`, already wired
+  into login/logout) or presence locks and mutations keep the previous user's identity.
+  `socketServer.ts` logs every
   event **with its full payload** — don't add secrets to event payloads until that log is
   trimmed (settings updates carry `imeteoApiKey`).
 

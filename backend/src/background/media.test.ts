@@ -9,6 +9,7 @@ import {
 	getPreviewBaseUrl,
 	listRundownMedia,
 	pickDurationSecondsFromFfprobeJson,
+	probeRelativeMediaDurationSeconds,
 	resolveGfxTemplateRoots
 } from './media.js'
 import { readApplicationSettingsSync } from './settingsResolver.js'
@@ -109,23 +110,29 @@ function clearSettingsIngestMediaRoot(): () => void {
 	}
 }
 
-function formatYyMmDd(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0')
-	const mm = String(date.getMonth() + 1).padStart(2, '0')
-	const dd = String(date.getDate()).padStart(2, '0')
-	return `${yy}-${mm}-${dd}`
+function formatClipsDayPath(date: Date): string {
+	const parts: Record<string, string> = {}
+	for (const part of new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Bratislava',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).formatToParts(date)) {
+		parts[part.type] = part.value
+	}
+	return `${parts.year.slice(-2)}_PROJEKTY/016_Spravy_360s/${parts.month}${parts.day}`
 }
 
 describe('daily clips folder', () => {
-	it('lists clips from clips/<yy-mm-dd> of the rundown expectedStartTime', async () => {
+	it('lists clips from <yy>_PROJEKTY/016_Spravy_360s/<MMDD> of the rundown expectedStartTime', async () => {
 		const restoreSettings = clearSettingsIngestMediaRoot()
 		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))
 		const rundownId = `test-rundown-${Date.now()}`
 		// 30 Nov 2025, 18:30 local time
 		const start = new Date(2025, 10, 30, 18, 30).getTime()
-		const day = formatYyMmDd(new Date(start))
-		fs.mkdirSync(path.join(ingestRoot, 'clips', day), { recursive: true })
-		fs.writeFileSync(path.join(ingestRoot, 'clips', day, 'syn1.mp4'), 'x')
+		const day = formatClipsDayPath(new Date(start))
+		fs.mkdirSync(path.join(ingestRoot, day), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, day, 'syn1.mp4'), 'x')
 		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
 			rundownId,
 			JSON.stringify({ name: 'T', sync: false, isTemplate: false, expectedStartTime: start })
@@ -134,10 +141,10 @@ describe('daily clips folder', () => {
 		process.env.INGEST_MEDIA_ROOT = ingestRoot
 		try {
 			const listing = await listRundownMedia(rundownId, 'clips')
-			assert.equal(listing.folderPath, `clips/${day}`)
+			assert.equal(listing.folderPath, day)
 			assert.deepEqual(
 				listing.files.map((f) => f.path),
-				[`clips/${day}/syn1.mp4`]
+				[`${day}/syn1.mp4`]
 			)
 			// Non-clips subdirs (loops/wipes/assets) stay flat.
 			const loops = await listRundownMedia(rundownId, 'loops')
@@ -161,7 +168,7 @@ describe('daily clips folder', () => {
 		process.env.INGEST_MEDIA_ROOT = ingestRoot
 		try {
 			const listing = await listRundownMedia('no-such-rundown', 'clips')
-			assert.equal(listing.folderPath, `clips/${formatYyMmDd(new Date())}`)
+			assert.equal(listing.folderPath, formatClipsDayPath(new Date()))
 			assert.equal(listing.folderExists, false)
 		} finally {
 			if (previousRoot === undefined) {
@@ -169,6 +176,197 @@ describe('daily clips folder', () => {
 			} else {
 				process.env.INGEST_MEDIA_ROOT = previousRoot
 			}
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+})
+
+
+function writeExecutable(filePath: string, contents: string): void {
+	fs.writeFileSync(filePath, contents, { mode: 0o755 })
+}
+
+function countLines(filePath: string): number {
+	if (!fs.existsSync(filePath)) return 0
+	return fs.readFileSync(filePath, 'utf8').trim().split('\n').filter(Boolean).length
+}
+
+async function waitForCondition(check: () => boolean, timeoutMs = 1500): Promise<void> {
+	const started = Date.now()
+	while (!check()) {
+		if (Date.now() - started > timeoutMs) {
+			throw new Error('Timed out waiting for test condition')
+		}
+		await new Promise((resolve) => setTimeout(resolve, 10))
+	}
+}
+
+describe('probeRelativeMediaDurationSeconds cache', () => {
+	it('does not cache ffprobe failures', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-ingest-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		fs.writeFileSync(path.join(ingestRoot, 'clip.mp4'), 'x')
+		const countFile = path.join(ingestRoot, 'count')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh\necho x >> '${countFile}'\nexit 1\n`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			assert.equal(await probeRelativeMediaDurationSeconds('clip.mp4'), undefined)
+			assert.equal(await probeRelativeMediaDurationSeconds('clip.mp4'), undefined)
+			assert.equal(countLines(countFile), 2)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
+	it('deduplicates same-stat in-flight probes and newer probes cannot be removed by older ones', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-race-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		const clipPath = path.join(ingestRoot, 'clip.mp4')
+		fs.writeFileSync(clipPath, 'x')
+		const countFile = path.join(ingestRoot, 'count')
+		const releaseFile = path.join(ingestRoot, 'release')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh
+echo x >> '${countFile}'
+n=$(wc -l < '${countFile}' | tr -d ' ')
+if [ "$n" -eq 1 ]; then
+	sleep 0.2
+else
+	i=0
+	while [ ! -f '${releaseFile}' ] && [ "$i" -lt 150 ]; do
+		sleep 0.02
+		i=$((i + 1))
+	done
+fi
+printf '%s' '{"format":{"duration":"2.345"}}'
+`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			const first = probeRelativeMediaDurationSeconds('clip.mp4')
+			await waitForCondition(() => countLines(countFile) === 1)
+
+			// Same mtime+size shares the first probe.
+			const sameFile = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 1)
+
+			// A changed file starts a second probe even while the first is running.
+			fs.writeFileSync(clipPath, 'changed-file-contents')
+			const second = probeRelativeMediaDurationSeconds('clip.mp4')
+			await waitForCondition(() => countLines(countFile) === 2)
+			const secondDuplicate = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 2)
+
+			// After the first probe settles, it must not remove the newer in-flight entry.
+			await first
+			const afterFirstSettled = probeRelativeMediaDurationSeconds('clip.mp4')
+			assert.equal(countLines(countFile), 2)
+			fs.writeFileSync(releaseFile, 'go')
+
+			assert.equal(await sameFile, 2.345)
+			assert.equal(await second, 2.345)
+			assert.equal(await secondDuplicate, 2.345)
+			assert.equal(await afterFirstSettled, 2.345)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
+	it('deduplicates relative-path aliases for the same resolved file', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-alias-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		fs.writeFileSync(path.join(ingestRoot, 'clip.mp4'), 'x')
+		const countFile = path.join(ingestRoot, 'count')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh
+echo x >> '${countFile}'
+sleep 0.1
+printf '%s' '{"format":{"duration":"2.345"}}'
+`
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			const [direct, aliased] = await Promise.all([
+				probeRelativeMediaDurationSeconds('clip.mp4'),
+				probeRelativeMediaDurationSeconds('./clip.mp4')
+			])
+			assert.equal(direct, 2.345)
+			assert.equal(aliased, 2.345)
+			assert.equal(countLines(countFile), 1)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
+	it('returns unrounded probed durations in media listings', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-probe-precision-'))
+		const bin = path.join(ingestRoot, 'bin')
+		fs.mkdirSync(bin)
+		const rundownId = `test-rundown-precision-${Date.now()}`
+		const start = new Date(2025, 10, 30, 18, 30).getTime()
+		const day = formatClipsDayPath(new Date(start))
+		fs.mkdirSync(path.join(ingestRoot, day), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, day, 'clip.mp4'), 'x')
+		writeExecutable(
+			path.join(bin, 'ffprobe'),
+			`#!/bin/sh
+printf '%s' '{"format":{"duration":"2.345"}}'
+`
+		)
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			rundownId,
+			JSON.stringify({ name: 'T', sync: false, isTemplate: false, expectedStartTime: start })
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		const previousPath = process.env.PATH
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ''}`
+		try {
+			const listing = await listRundownMedia(rundownId, 'clips')
+			assert.equal(listing.files[0]?.durationSeconds, 2.345)
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			if (previousPath === undefined) delete process.env.PATH
+			else process.env.PATH = previousPath
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(rundownId)
 			fs.rmSync(ingestRoot, { recursive: true, force: true })
 			restoreSettings()
 		}
@@ -211,7 +409,7 @@ describe('pickDurationSecondsFromFfprobeJson', () => {
 				format: { duration: '18.04' },
 				streams: [{ codec_type: 'video', duration: '18.0' }]
 			}),
-			18
+			18.04
 		)
 	})
 

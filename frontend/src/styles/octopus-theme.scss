@@ -7,34 +7,6 @@
 	padding: 0.75rem 1rem 1.25rem;
 }
 
-.story-row__auto-status {
-	flex: 1 1 7rem;
-	font-family: var(--re-font-sans);
-	font-size: 0.58rem;
-	font-weight: 700;
-	line-height: 1.2;
-	text-align: left;
-	white-space: normal;
-
-	&--confirmed {
-		color: var(--re-success);
-	}
-
-	&--pending,
-	&--no-duration {
-		color: var(--re-warning);
-	}
-
-	&--mismatch {
-		color: var(--re-danger);
-		font-weight: 900;
-	}
-
-	&--unknown {
-		color: var(--re-text-muted);
-	}
-}
-
 .app-page__inner {
 	max-width: none;
 }
@@ -66,12 +38,6 @@
 		color: var(--re-text);
 		font-weight: 600;
 	}
-}
-
-.rundown-auto-summary {
-	color: var(--re-danger);
-	font-size: 0.7rem;
-	font-weight: 800;
 }
 
 .rundown-sidebar {
@@ -506,7 +472,7 @@
 	}
 
 	.col-title {
-		font-size: 0.8rem;
+		font-size: 1.05rem;
 		color: var(--re-text);
 		overflow: hidden;
 		display: flex;
@@ -533,6 +499,14 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.story-row__script--full {
+		white-space: pre-wrap;
+		overflow: visible;
+		text-overflow: unset;
+		font-size: 0.78rem;
+		line-height: 1.35;
 	}
 
 	.col-meta {
@@ -568,7 +542,7 @@
 		gap: 0.35rem;
 		text-align: right;
 		font-family: var(--re-font-mono);
-		font-size: 0.82rem;
+		font-size: 1.05rem;
 		font-weight: 600;
 		color: var(--re-text);
 		min-width: 0;
@@ -585,7 +559,7 @@
 		background: transparent;
 		color: var(--re-text-muted);
 		border-radius: var(--re-radius-sm);
-		font-size: 0.58rem;
+		font-size: 0.72rem;
 		font-weight: 800;
 		letter-spacing: 0.04em;
 		line-height: 1;

@@ -21,13 +21,15 @@ import {
 } from '~/util/scriptReadingTime'
 import { resolveEffectiveIluDurationMode } from '~backend/background/storyDuration'
 import { firstScriptLine } from '~/util/scriptPreview'
-import { resolveShowPartScriptExcerpt } from '~/util/scriptExcerptPreference'
+import { resolveScriptRowTextMode } from '~/util/scriptExcerptPreference'
 import { resolveEditorialStatus } from '~/util/editorialStatus'
 import { requestPresenceFocus, useRowLocks } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { ForcedAutoBadge } from '~/components/rundown/forcedAutoBadge'
-import { resolveForcedAutoNext } from '~backend/background/forcedAutoNext'
-import { useRundownAutoNextContext } from '~/hooks/RundownAutoNextContext'
+import {
+	resolveForcedAutoNext,
+	resolveForcedAutoNextTooltip
+} from '~backend/background/forcedAutoNext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { matchesStoryFilter, useStoryFilter } from '~/hooks/StoryFilterContext'
 import { PartExpandedPanel } from '../partExpandedPanel'
@@ -81,7 +83,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	const dispatch = useAppDispatch()
 	const toasts = useToasts()
 	const { readiness } = useRundownReadinessContext()
-	const { getPartStatus: getAutoNextPartStatus, state: autoNextState } = useRundownAutoNextContext()
 	const { expandedPartId, setExpandedPartId } = useScriptExpand()
 	const livePart = useAppSelector((s) => s.parts.parts.find((p) => p.id === part.id) ?? part)
 	const storyFilter = useStoryFilter()
@@ -106,7 +107,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		findTypeManifest(state.typeManifests.manifests, livePart.partType, TypeManifestEntity.Part)
 	)
 	const userScriptCps = useAppSelector((s) => s.auth.user?.scriptCps)
-	const userShowScriptExcerpt = useAppSelector((s) => s.auth.user?.showPartScriptExcerpt)
+	const userScriptRowTextMode = useAppSelector((s) => s.auth.user?.scriptRowTextMode)
 	const userRole = useAppSelector((s) => s.auth.user?.role)
 	const settings = useAppSelector((s) => s.settings.settings)
 	const allPieces = useAppSelector((s) => s.pieces.pieces)
@@ -137,11 +138,14 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		requireEditorCheckForAir: Boolean(settings?.requireEditorCheckForAir)
 	})
 
-	const showScriptExcerpt = resolveShowPartScriptExcerpt(
-		userShowScriptExcerpt,
+	const scriptRowTextMode = resolveScriptRowTextMode(
+		userScriptRowTextMode,
 		settings?.showPartScriptExcerpt
 	)
-	const scriptPreview = showScriptExcerpt ? firstScriptLine(livePart.script) : null
+	const scriptText = livePart.script?.trim() ? livePart.script.trim() : null
+	const scriptPreview =
+		scriptRowTextMode === 'excerpt' ? firstScriptLine(livePart.script) : null
+	const scriptFull = scriptRowTextMode === 'full' ? scriptText : null
 	const typeColour = partTypeManifest?.colour ?? '#666'
 	const mediaPieceCount = partPieces.filter(
 		(piece) => readiness?.pieces[piece.id]?.requirements.length
@@ -152,7 +156,10 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		livePart.partType,
 		partPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
 	)
-	const autoCapable = partSupportsAutoNext(livePart.partType)
+	const autoCapable = partSupportsAutoNext(
+		livePart.partType,
+		partPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
+	)
 	const effectiveDurationMode = resolveEffectiveIluDurationMode(
 		livePart.durationMode,
 		siteDurationMode
@@ -161,7 +168,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	const autoOn = !livePart.skip && !livePart.float && autoPreferenceOn
 	const autoSuppressedBy =
 		autoPreferenceOn && !autoOn ? (livePart.skip ? 'skipped' : 'floated') : undefined
-	const autoNextStatus = getAutoNextPartStatus(livePart.id, autoOn)
 	const autoSourceLabel = scriptDriven ? 'script/CPS' : 'clip duration'
 	const displayedDuration =
 		formatPartOnAirDuration(
@@ -182,13 +188,20 @@ export function SidebarPartRow({ part }: { part: Part }) {
 		partPieces,
 		resolvePartOnAirDuration(livePart, partPieces, durationOpts)
 	)
+	const autoControlOn = forcedAuto.forced || autoPreferenceOn
 
 	const toggleAuto = async (event: React.MouseEvent) => {
 		event.preventDefault()
 		event.stopPropagation()
 		// Same foreign-lock gate as handleActivate: do not overwrite another editor's
 		// durationMode (or race their later save) without takeover confirmation.
-		if (autoBusy || locks.length > 0 || !autoCapable || !canEditRundown(userRole)) {
+		if (
+			forcedAuto.forced ||
+			autoBusy ||
+			locks.length > 0 ||
+			!autoCapable ||
+			!canEditRundown(userRole)
+		) {
 			return
 		}
 		setAutoBusy(true)
@@ -395,6 +408,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 						</span>
 					) : null}
 					{scriptPreview ? <div className="story-row__script">{scriptPreview}</div> : null}
+					{scriptFull ? <div className="story-row__script story-row__script--full">{scriptFull}</div> : null}
 				</div>
 				<div className="col-meta" aria-hidden={!hasScript && mediaPieceCount === 0}>
 					{mediaPieceCount > 0 ? (
@@ -427,25 +441,29 @@ export function SidebarPartRow({ part }: { part: Part }) {
 					{forcedAuto.forced ? (
 						<ForcedAutoBadge missingDuration={forcedAuto.missingDuration} />
 					) : null}
-					{autoCapable ? (
+					{autoCapable || forcedAuto.forced ? (
 						<>
 							<button
 								type="button"
-								className={`story-row__auto${autoPreferenceOn ? ' story-row__auto--on' : ''}`}
-								aria-pressed={autoPreferenceOn}
-								disabled={autoBusy || locks.length > 0 || !canEditRundown(userRole)}
+								className={`story-row__auto${autoControlOn ? ' story-row__auto--on' : ''}`}
+								aria-pressed={autoControlOn}
+								disabled={
+									forcedAuto.forced || autoBusy || locks.length > 0 || !canEditRundown(userRole)
+								}
 								title={
-									!canEditRundown(userRole)
-										? 'AUTO unavailable in read-only mode'
-										: locks.length > 0
-											? lockedBySystem
-												? 'AUTO unavailable while System holds this story'
-												: `AUTO unavailable while ${lockNames || 'another user'} is editing`
-											: autoSuppressedBy
-												? `AUTO saved on — inactive while ${autoSuppressedBy}; ${autoSourceLabel} drives On air when restored. Click for until next take.`
-												: autoPreferenceOn
-													? `AUTO on — ${autoSourceLabel} drives On air; Sofie may auto-take. Click for until next take.`
-													: 'AUTO off — until next take (no autoNext). Click to enable AUTO.'
+									forcedAuto.forced
+										? resolveForcedAutoNextTooltip(forcedAuto.missingDuration)
+										: !canEditRundown(userRole)
+											? 'AUTO unavailable in read-only mode'
+											: locks.length > 0
+												? lockedBySystem
+													? 'AUTO unavailable while System holds this story'
+													: `AUTO unavailable while ${lockNames || 'another user'} is editing`
+												: autoSuppressedBy
+													? `AUTO saved on — inactive while ${autoSuppressedBy}; ${autoSourceLabel} drives On air when restored. Click for until next take.`
+													: autoPreferenceOn
+														? `AUTO on — ${autoSourceLabel} drives On air; Sofie may auto-take. Click for until next take.`
+														: 'AUTO off — until next take (no autoNext). Click to enable AUTO.'
 								}
 								onClick={(event) => {
 									void toggleAuto(event)
@@ -455,12 +473,6 @@ export function SidebarPartRow({ part }: { part: Part }) {
 							>
 								AUTO
 							</button>
-							<span
-								className={`story-row__auto-status story-row__auto-status--${autoNextStatus.status}`}
-								title={autoNextStatus.detail ?? autoNextState?.checkedAt ?? undefined}
-							>
-								{autoNextStatus.label}
-							</span>
 						</>
 					) : null}
 				</div>

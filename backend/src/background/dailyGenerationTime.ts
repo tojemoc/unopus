@@ -85,6 +85,16 @@ export function getDailyGeneratedDate(
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
 /**
+ * Shift a `YYYY-MM-DD` calendar date by whole days. Pure calendar arithmetic in
+ * UTC — the string is timezone-independent once extracted, so no DST concerns.
+ */
+export function offsetDateString(date: string, dayOffset: number): string {
+	const [year, month, day] = date.split('-').map(Number)
+	const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset))
+	return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`
+}
+
+/**
  * Returns the timestamp for `targetDate` (YYYY-MM-DD) at `timestamp`'s wall-clock
  * time-of-day in `timeZone` (server-local when omitted). A naive +N-days shift
  * would land the wrong wall-clock time across a DST boundary, so the instant is

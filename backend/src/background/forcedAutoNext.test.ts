@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { resolveForcedAutoNext } from './forcedAutoNext'
+import { resolveAutoNextForExport, resolveForcedAutoNext } from './forcedAutoNext'
 import { type TypeManifest, TypeManifestEntity } from './interfaces'
 
 const m = (
@@ -20,7 +20,7 @@ const m = (
 const manifests = [
 	m('intro', TypeManifestEntity.Part, { autoNext: true }),
 	m('ilu', TypeManifestEntity.Part, {}),
-	m('weather', TypeManifestEntity.Piece, { forcesAutoNext: true })
+	m('outro', TypeManifestEntity.Piece, { forcesAutoNext: true })
 ]
 
 describe('resolveForcedAutoNext', () => {
@@ -32,14 +32,14 @@ describe('resolveForcedAutoNext', () => {
 	})
 	it('flags forcing piece types, ignoring skipped ones', () => {
 		assert.equal(
-			resolveForcedAutoNext(manifests, { partType: 'ilu' }, [{ pieceType: 'weather' }], 5).forced,
+			resolveForcedAutoNext(manifests, { partType: 'ilu' }, [{ pieceType: 'outro' }], 5).forced,
 			true
 		)
 		assert.equal(
 			resolveForcedAutoNext(
 				manifests,
 				{ partType: 'ilu' },
-				[{ pieceType: 'weather', skip: true }],
+				[{ pieceType: 'outro', skip: true }],
 				5
 			).forced,
 			false
@@ -62,7 +62,7 @@ describe('resolveForcedAutoNext', () => {
 					resolveForcedAutoNext(
 						manifests,
 						{ partType, ...excluded },
-						[{ pieceType: 'weather' }],
+						[{ pieceType: 'outro' }],
 						0
 					),
 					{ forced: false, missingDuration: false }
@@ -75,5 +75,49 @@ describe('resolveForcedAutoNext', () => {
 			forced: false,
 			missingDuration: false
 		})
+	})
+})
+
+
+describe('resolveAutoNextForExport', () => {
+	it('exports AUTO only for toggled SYN or forced Intro/Outro', () => {
+		assert.equal(
+			resolveAutoNextForExport({ partType: 'syn', durationMode: 'auto', forcedAutoNext: false }),
+			true
+		)
+		assert.equal(
+			resolveAutoNextForExport({ partType: 'syn', durationMode: 'manual', forcedAutoNext: false }),
+			false
+		)
+		assert.equal(
+			resolveAutoNextForExport({
+				partType: 'syn',
+				durationMode: 'auto',
+				forcedAutoNext: false,
+				pieceTypes: ['video', 'l3d-sjv']
+			}),
+			false
+		)
+		assert.equal(
+			resolveAutoNextForExport({ partType: 'sjv', durationMode: 'auto', forcedAutoNext: false }),
+			false
+		)
+		assert.equal(
+			resolveAutoNextForExport({ partType: 'sport', durationMode: 'auto', forcedAutoNext: false }),
+			false
+		)
+		assert.equal(
+			resolveAutoNextForExport({ partType: 'intro', durationMode: 'manual', forcedAutoNext: true }),
+			true
+		)
+		assert.equal(
+			resolveAutoNextForExport({
+				partType: 'intro',
+				durationMode: 'auto',
+				forcedAutoNext: true,
+				skip: true
+			}),
+			false
+		)
 	})
 })

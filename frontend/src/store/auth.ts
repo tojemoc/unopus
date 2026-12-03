@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import type { AuthUser } from '~/lib/authApi'
+import type { AuthUser, ScriptRowTextMode, UserTheme } from '~/lib/authApi'
 import * as authApi from '~/lib/authApi'
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'unauthenticated'
@@ -35,14 +35,33 @@ export const logout = createAsyncThunk('auth/logout', async () => {
 	await authApi.logout()
 })
 
+// Serialize profile writes: responses then land in request order, so an earlier
+// request can never overwrite state written by a later one for the same account.
+let updateChain: Promise<unknown> = Promise.resolve()
+
 export const updateMyProfile = createAsyncThunk(
 	'auth/updateMyProfile',
 	async (
-		payload: { scriptCps?: number | null; showPartScriptExcerpt?: boolean | null },
-		{ rejectWithValue }
+		payload: {
+			scriptCps?: number | null
+			scriptRowTextMode?: ScriptRowTextMode | null
+			theme?: UserTheme | null
+		},
+		{ rejectWithValue, getState }
 	) => {
+		// Capture the session identity at dispatch time; a queued save must not
+		// run under a different account after logout/login.
+		const sessionUserId = (getState() as { auth: AuthState }).auth.user?.id
+		const request = updateChain.then(() => {
+			const currentUserId = (getState() as { auth: AuthState }).auth.user?.id
+			if (!currentUserId || currentUserId !== sessionUserId) {
+				throw new Error('session-changed')
+			}
+			return authApi.updateMyProfile(payload)
+		})
+		updateChain = request.catch(() => undefined)
 		try {
-			return await authApi.updateMyProfile(payload)
+			return await request
 		} catch (e) {
 			return rejectWithValue(e instanceof Error ? e.message : 'Profile update failed')
 		}
@@ -90,10 +109,15 @@ const authSlice = createSlice({
 				state.user = null
 			})
 			.addCase(updateMyProfile.fulfilled, (state, action) => {
+				// Ignore responses that land after logout or an account switch —
+				// they must not resurrect or overwrite the current session user.
+				if (state.user?.id !== action.payload.id) return
 				state.user = action.payload
 				state.error = null
 			})
 			.addCase(updateMyProfile.rejected, (state, action) => {
+				// Session-changed skips are control flow, not user-facing errors.
+				if (action.payload === 'session-changed') return
 				state.error = (action.payload as string) ?? 'Profile update failed'
 			})
 	}

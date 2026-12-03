@@ -8,7 +8,6 @@ import { loadPieces } from '~/store/pieces'
 import { loadSegments } from '~/store/segments'
 import { MyErrorBoundary } from '~/util/errorBoundary'
 import { RundownReadinessProvider } from '~/hooks/RundownReadinessContext'
-import { RundownAutoNextProvider } from '~/hooks/RundownAutoNextContext'
 import { ScriptExpandProvider } from '~/hooks/ScriptExpandContext'
 
 export const Route = createFileRoute('/rundown/$rundownId')({
@@ -61,7 +60,6 @@ function RouteComponent() {
 
 	return (
 		<RundownReadinessProvider rundownId={rundown.id}>
-			<RundownAutoNextProvider rundownId={rundown.id}>
 			<ScriptExpandProvider>
 				<AppShell rundown={rundown}>
 					<div className="rundown-script-column">
@@ -76,7 +74,6 @@ function RouteComponent() {
 					</div>
 				</AppShell>
 			</ScriptExpandProvider>
-			</RundownAutoNextProvider>
 		</RundownReadinessProvider>
 	)
 }

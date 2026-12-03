@@ -55,7 +55,7 @@ export async function fetchGfxTemplateResolution(
 }
 
 /**
- * Deep link into the demo-assets GFX editor (`/preview/`): resolves the real
+ * Deep link into the backend-hosted GFX editor (`/preview/`): resolves the real
  * template id from the preview resolution (falling back to the manifest id)
  * and carries the current piece payload in `?data=`.
  */

@@ -207,10 +207,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								<Form.Text className="text-muted">
-									URL of the demo-assets graphics editor (<code>npm run preview</code> in
-									sofie-demo-assets, default port 8080). Shown in the GFX preview panel's Editor
-									tab — the piece's template and data are deep-linked into it. Overrides{' '}
-									<code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
+									Optional external graphics editor URL. Leave empty to use the bundled
+									same-origin editor at <code>/preview</code> when templates are available. Shown in
+									the GFX preview panel's Editor tab — the piece's template and data are deep-linked
+									into it. Overrides <code>GFX_EDITOR_URL</code> in backend <code>.env</code> when set.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -357,14 +357,69 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 					)}
 				/>
 
+				<form.Field
+					name="dailyClonePastDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyClonePastDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Backfill: keep this many days before today generated (0–30, default 0).
+									Missing past days are cloned on any scheduler tick.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
+				<form.Field
+					name="dailyCloneAheadDays"
+					children={(field) => (
+						<>
+							<Form.Group className="mb-3">
+								<Form.Label htmlFor={field.name}>{friendlyLabel('dailyCloneAheadDays')}</Form.Label>
+								<Form.Control
+									id={field.name}
+									name={field.name}
+									type="number"
+									min={0}
+									max={30}
+									step={1}
+									value={field.state.value ?? 0}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
+								/>
+								<Form.Text className="text-muted">
+									Ahead: pre-generate this many days after today (0–30, default 0).
+									Future days are cloned on any scheduler tick.
+								</Form.Text>
+							</Form.Group>
+							<FieldInfo field={field} />
+						</>
+					)}
+				/>
+
 				<hr className="my-4" />
 				<h3 className="h5">Script timing &amp; editorial</h3>
 				<p className="text-muted small">
 					Reading-time estimates drive story length for ILU, DoubleBox, SJV, and ŠPORT.
 					ILU / DoubleBox are always manual. SYN AUTO uses the linked clip's trimmed
-					file duration; SJV / ŠPORT AUTO uses script time. AUTO off means until next take
-					(duration is kept for planning; Sofie does not auto-take). Each user can set
-					their own CPS under Settings → Profile; when unset, this site default applies.
+					file duration; SJV / ŠPORT use script time for planning but never auto-take.
+					AUTO off means until next take (duration is kept for planning; Sofie does not
+					auto-take). Each user can set their own CPS under Settings → Profile;
+					when unset, this site default applies.
 				</p>
 
 				<form.Field
@@ -412,9 +467,10 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 									<option value="manual">Until next take — wait for take (duration still sent)</option>
 								</Form.Select>
 								<Form.Text className="text-muted">
-									Site default for SYN, SJV, and ŠPORT. Auto exports{' '}
-									<code>autoNext: true</code> so Sofie can take after the clip duration
-									for SYN or script duration for SJV / ŠPORT. ILU / DoubleBox are always
+									Site default for AUTO-capable stories. Auto exports{' '}
+									<code>autoNext: true</code> for SYN so Sofie can take after the clip
+									duration; SJV / ŠPORT keep their script-time duration for planning but
+									never auto-take. ILU / DoubleBox are always
 									manual. Each AUTO-capable story can override this on the story row.
 								</Form.Text>
 							</Form.Group>

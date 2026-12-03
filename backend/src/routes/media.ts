@@ -84,7 +84,10 @@ export function registerMediaRoutes(app: Application): void {
 
 		try {
 			const durationSeconds = await probeRelativeMediaDurationSeconds(mediaPath)
-			res.json({ path: mediaPath, durationSeconds: durationSeconds ?? null })
+			res.json({
+				path: mediaPath,
+				durationSeconds: durationSeconds ?? null
+			})
 		} catch (error) {
 			console.error(error)
 			res.status(400).json({ error: (error as Error).message })

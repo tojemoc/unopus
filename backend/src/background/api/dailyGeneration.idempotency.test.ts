@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { db } from '../db.js'
 import {
 	DAILY_GENERATION_LEASE_MS,
+	generateConfiguredDailyRundownRangeIfNeeded,
 	generateDailyRundownIfNeeded,
 	mintIdempotencyKey,
 	readDailyGenerationRow,
@@ -349,6 +350,88 @@ describe('daily generation idempotency', () => {
 					}
 				}),
 			/not a template/i
+		)
+	})
+})
+
+describe('daily generation ahead/past range', () => {
+	const templateId = 'test-daily-template'
+	const timezone = 'Europe/Bratislava'
+
+	before(async () => {
+		await ensureTemplate(templateId, 'Daily Template')
+	})
+
+	it('generates every date in the past..ahead window with distinct rundowns', async () => {
+		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
+		const settings = {
+			dailyTemplateRundownId: templateId,
+			dailyCloneTime: '08:00',
+			dailyCloneTimezone: timezone,
+			dailyClonePastDays: 1,
+			dailyCloneAheadDays: 2
+		}
+		const now = new Date('2024-06-15T10:00:00.000Z') // 12:00 Bratislava — after 08:00
+		const results = await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
+		assert.ok(results)
+		assert.deepEqual(
+			results.map((r) => r.generatedDate),
+			['2024-06-14', '2024-06-15', '2024-06-16', '2024-06-17']
+		)
+		const ids = results.map((r) => r.result?.rundownId)
+		assert.ok(ids.every(Boolean))
+		assert.equal(new Set(ids).size, 4)
+		assert.ok(results.every((r) => r.result?.created))
+	})
+
+	it('range generation is idempotent on a second run', async () => {
+		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
+		const settings = {
+			dailyTemplateRundownId: templateId,
+			dailyCloneTime: '08:00',
+			dailyCloneTimezone: timezone,
+			dailyClonePastDays: 1,
+			dailyCloneAheadDays: 2
+		}
+		const now = new Date('2024-06-15T10:00:00.000Z')
+		await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
+		const second = await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
+		assert.ok(second)
+		assert.ok(second.every((r) => r.result && !r.result.created))
+	})
+
+	it('past/future dates generate before clone time while today waits', async () => {
+		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
+		const settings = {
+			dailyTemplateRundownId: templateId,
+			dailyCloneTime: '08:00',
+			dailyCloneTimezone: timezone,
+			dailyClonePastDays: 1,
+			dailyCloneAheadDays: 1
+		}
+		// 05:00 UTC = 07:00 Bratislava — before the 08:00 clone time.
+		const now = new Date('2024-06-20T05:00:00.000Z')
+		const results = await generateConfiguredDailyRundownRangeIfNeeded({ now, settings })
+		assert.ok(results)
+		const byDate = new Map(results.map((r) => [r.generatedDate, r.result]))
+		assert.ok(byDate.get('2024-06-19')?.created, 'yesterday backfills regardless of clone time')
+		assert.equal(byDate.get('2024-06-20'), null, 'today still waits for the clone time')
+		assert.ok(byDate.get('2024-06-21')?.created, 'tomorrow pre-generates regardless of clone time')
+	})
+
+	it('zero window covers only today', async () => {
+		db.prepare(`DELETE FROM dailyGenerations WHERE sourceTemplateId = ?`).run(templateId)
+		const settings = {
+			dailyTemplateRundownId: templateId,
+			dailyCloneTime: '08:00',
+			dailyCloneTimezone: timezone
+		}
+		const now = new Date('2024-06-22T10:00:00.000Z')
+		const results = await generateConfiguredDailyRundownRangeIfNeeded({ now, settings, force: true })
+		assert.ok(results)
+		assert.deepEqual(
+			results.map((r) => r.generatedDate),
+			['2024-06-22']
 		)
 	})
 })

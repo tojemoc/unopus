@@ -25,6 +25,7 @@ import { mutations as typeManifestMutations, resolveManifestId } from './typeMan
 import { resolveSourceEnabled, trimSourceText } from '../sourcePayload'
 import { spliceReorder, resolveReorderTargetIndex } from '../util'
 import { encodeJsonMergePatchClears } from '../jsonMergePatch'
+import { probeRelativeMediaDurationSeconds } from '../media'
 
 export function comparePieceOrder(a: Piece, b: Piece): number {
 	const rankA = typeof a.rank === 'number' ? a.rank : Number.MAX_SAFE_INTEGER
@@ -776,6 +777,47 @@ function resolveWipeCutPointMsForExport(payload: Piece['payload'] | undefined): 
 	return DEFAULT_WIPE_CUT_POINT_MS
 }
 
+const EXPORT_CLIP_PAYLOAD_KEYS = ['fileName', 'iluFile'] as const
+/** Overall ceiling for export-time media probes (includes the fs.stat before ffprobe). */
+const EXPORT_PROBE_TIMEOUT_MS = 8_000
+
+/**
+ * Export the probed source length, never a stale payload copy. NAS media is the
+ * source of truth for media; when the file cannot be probed, omit the length so
+ * blueprints cannot freeze at the wrong frame.
+ */
+export async function mutatePieceForExportWithProbedSourceDuration(
+	piece: Piece,
+	probeDurationSeconds: (
+		relativePath: string
+	) => Promise<number | undefined> = probeRelativeMediaDurationSeconds
+): Promise<MutatedPiece> {
+	const clipPath = EXPORT_CLIP_PAYLOAD_KEYS.map((key) => piece.payload?.[key]).find(
+		(value): value is string => typeof value === 'string' && value.trim() !== ''
+	)?.trim()
+
+	if (!clipPath) {
+		return mutatePieceForExport(piece)
+	}
+
+	// Bound the whole probe: a stalled NAS mount can leave fs.stat pending
+	// forever, which would otherwise block part exports from reaching Sofie.
+	const seconds = await Promise.race([
+		probeDurationSeconds(clipPath).catch(() => undefined),
+		new Promise<undefined>((resolve) => {
+			const timer = setTimeout(() => resolve(undefined), EXPORT_PROBE_TIMEOUT_MS)
+			timer.unref?.()
+		})
+	])
+	const payload = { ...(piece.payload ?? {}) }
+	if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+		payload.sourceDuration = Math.round(seconds * 1000)
+	} else {
+		delete payload.sourceDuration
+	}
+	return mutatePieceForExport({ ...piece, payload })
+}
+
 export function mutatePieceForExport(piece: Piece): MutatedPiece {
 	const objectTime = piece.start ?? 0
 	const attributes: MutatedPiece['attributes'] = {
@@ -807,7 +849,7 @@ export async function getMutatedPiecesFromPart(partId: string): Promise<MutatedP
 
 	if (pieces && Array.isArray(pieces)) {
 		// Keep skipped pieces so duration / script-mode math can see `skip` (Sofie export filters later).
-		return pieces.map((piece) => mutatePieceForExport(piece))
+		return Promise.all(pieces.map((piece) => mutatePieceForExportWithProbedSourceDuration(piece)))
 	}
 
 	return []

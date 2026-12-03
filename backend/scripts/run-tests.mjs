@@ -26,7 +26,8 @@ const result = spawnSync(
 		'--test',
 		'--test-concurrency=1',
 		path.join(backendRoot, 'src/**/*.test.ts'),
-		path.join(repoRoot, 'frontend/src/util/**/*.test.ts')
+		path.join(repoRoot, 'frontend/src/util/**/*.test.ts'),
+		path.join(repoRoot, 'gfx-editor/server/*.test.mjs')
 	],
 	{
 		cwd: repoRoot,

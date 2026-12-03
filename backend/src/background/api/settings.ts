@@ -87,6 +87,26 @@ async function validateDailyTemplateSettings(
 		normalized.dailyCloneTime = undefined
 	}
 
+	for (const key of ['dailyClonePastDays', 'dailyCloneAheadDays'] as const) {
+		const value = normalized[key]
+		if (value === undefined || value === null) {
+			delete normalized[key]
+			continue
+		}
+		const num = Number(value)
+		if (!Number.isInteger(num) || num < 0 || num > 30) {
+			return {
+				error: new Error(`Invalid ${key} "${value}" — expected an integer 0–30`),
+				normalized
+			}
+		}
+		if (num === 0) {
+			delete normalized[key]
+		} else {
+			normalized[key] = num
+		}
+	}
+
 	const templateId = normalized.dailyTemplateRundownId?.trim()
 	if (templateId) {
 		const { result, error } = await rundownMutations.readOne(templateId)

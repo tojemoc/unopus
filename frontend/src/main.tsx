@@ -33,12 +33,12 @@ declare module '@tanstack/react-router' {
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>
-		<ThemeProvider>
-			<DndProvider backend={HTML5Backend}>
-				<Provider store={store}>
+		<Provider store={store}>
+			<ThemeProvider>
+				<DndProvider backend={HTML5Backend}>
 					<RouterProvider router={router} />
-				</Provider>
-			</DndProvider>
-		</ThemeProvider>
+				</DndProvider>
+			</ThemeProvider>
+		</Provider>
 	</StrictMode>
 )

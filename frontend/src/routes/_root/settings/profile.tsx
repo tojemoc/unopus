@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert, Button, Form } from 'react-bootstrap'
 import { DEFAULT_SCRIPT_CPS, normalizeScriptCps } from '~/util/scriptReadingTime'
-import { resolveShowPartScriptExcerpt } from '~/util/scriptExcerptPreference'
+import { resolveScriptRowTextMode, type ScriptRowTextMode } from '~/util/scriptExcerptPreference'
 import { friendlyLabel } from '~/util/fieldLabels'
 import { useAppDispatch, useAppSelector } from '~/store/app'
 import { updateMyProfile } from '~/store/auth'
@@ -24,25 +24,30 @@ function ProfileSettingsPage() {
 	const [useSiteDefault, setUseSiteDefault] = useState(user?.scriptCps == null)
 	const [scriptCps, setScriptCps] = useState(user?.scriptCps ?? siteDefaultCps)
 	const [useSiteExcerptDefault, setUseSiteExcerptDefault] = useState(
-		user?.showPartScriptExcerpt == null
+		user?.scriptRowTextMode == null
 	)
-	const [showScriptExcerpt, setShowScriptExcerpt] = useState(
-		resolveShowPartScriptExcerpt(user?.showPartScriptExcerpt, siteShowScriptExcerpt)
+	const [scriptRowTextMode, setScriptRowTextMode] = useState<ScriptRowTextMode>(
+		resolveScriptRowTextMode(user?.scriptRowTextMode, siteShowScriptExcerpt)
 	)
 	const [saved, setSaved] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
+	// Depend on the account identity and the stored values themselves — not the
+	// whole user object — so a theme-only account replacement doesn't wipe the draft.
+	const accountId = user?.id
+	const accountScriptCps = user?.scriptCps
+	const accountTextMode = user?.scriptRowTextMode
 	useEffect(() => {
-		if (!user) return
-		const usesDefault = user.scriptCps == null
+		if (!accountId) return
+		const usesDefault = accountScriptCps == null
 		setUseSiteDefault(usesDefault)
-		setScriptCps(user.scriptCps ?? siteDefaultCps)
-		const usesExcerptDefault = user.showPartScriptExcerpt == null
+		setScriptCps(accountScriptCps ?? siteDefaultCps)
+		const usesExcerptDefault = accountTextMode == null
 		setUseSiteExcerptDefault(usesExcerptDefault)
-		setShowScriptExcerpt(
-			resolveShowPartScriptExcerpt(user.showPartScriptExcerpt, siteShowScriptExcerpt)
+		setScriptRowTextMode(
+			resolveScriptRowTextMode(accountTextMode, siteShowScriptExcerpt)
 		)
-	}, [user, siteDefaultCps, siteShowScriptExcerpt])
+	}, [accountId, accountScriptCps, accountTextMode, siteDefaultCps, siteShowScriptExcerpt])
 
 	const onSubmit = async (e: FormEvent) => {
 		e.preventDefault()
@@ -52,7 +57,7 @@ function ProfileSettingsPage() {
 			await dispatch(
 				updateMyProfile({
 					scriptCps: useSiteDefault ? null : normalizeScriptCps(scriptCps),
-					showPartScriptExcerpt: useSiteExcerptDefault ? null : showScriptExcerpt
+					scriptRowTextMode: useSiteExcerptDefault ? null : scriptRowTextMode
 				})
 			).unwrap()
 			setSaved(true)
@@ -109,31 +114,30 @@ function ProfileSettingsPage() {
 					<Form.Check
 						type="checkbox"
 						id="profile-use-site-excerpt-default"
-						label={`Use site default (${siteExcerptDefault ? 'on' : 'off'})`}
+						label={`Use site default (${siteExcerptDefault ? 'excerpt' : 'no text'})`}
 						checked={useSiteExcerptDefault}
 						onChange={(e) => {
 							const next = e.target.checked
 							setUseSiteExcerptDefault(next)
 							if (next) {
-								setShowScriptExcerpt(siteExcerptDefault)
+								setScriptRowTextMode(siteExcerptDefault ? 'excerpt' : 'none')
 							}
 						}}
 						className="mb-2"
 					/>
-					<Form.Switch
+					<Form.Select
 						id="profile-script-excerpt"
-						checked={useSiteExcerptDefault ? siteExcerptDefault : showScriptExcerpt}
+						value={useSiteExcerptDefault ? (siteExcerptDefault ? 'excerpt' : 'none') : scriptRowTextMode}
 						disabled={useSiteExcerptDefault}
-						onChange={(e) => setShowScriptExcerpt(e.target.checked)}
-						label={
-							(useSiteExcerptDefault ? siteExcerptDefault : showScriptExcerpt)
-								? 'Show excerpt under story titles'
-								: 'Hide excerpt (denser story list)'
-						}
-					/>
+						onChange={(e) => setScriptRowTextMode(e.target.value as ScriptRowTextMode)}
+					>
+						<option value="none">No text</option>
+						<option value="excerpt">Excerpt (úryvok)</option>
+						<option value="full">Full text (no pieces)</option>
+					</Form.Select>
 					<Form.Text className="text-muted">
-						Turn off for your account only. Admins set the site default under Connection /
-						script timing settings.
+						Script text shown in the collapsed story row, for your account only. Admins set
+						the site default under Connection / script timing settings.
 					</Form.Text>
 				</Form.Group>
 
