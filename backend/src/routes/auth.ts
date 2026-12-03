@@ -14,7 +14,11 @@ import {
 	updateUserProfile
 } from '../background/auth/authStore'
 import type { SessionUser, UserRole, UserTheme } from '../background/auth/types'
-import { isScriptRowTextMode, type ScriptRowTextMode } from '../background/scriptExcerptPreference'
+import {
+	isScriptRowTextMode,
+	isScriptRowTextScale,
+	type ScriptRowTextMode
+} from '../background/scriptExcerptPreference'
 import { isValidUserRole } from '../background/auth/roles'
 import { normalizeScriptCps } from '../background/scriptReadingTime'
 
@@ -29,6 +33,7 @@ function publicUser(user: SessionUser) {
 		role: user.role,
 		scriptCps: user.scriptCps ?? null,
 		scriptRowTextMode: user.scriptRowTextMode ?? null,
+		scriptRowTextScale: user.scriptRowTextScale ?? null,
 		theme: user.theme ?? null
 	}
 }
@@ -136,6 +141,7 @@ export function registerAuthRoutes(app: Application): void {
 		const body = req.body as {
 			scriptCps?: number | null
 			scriptRowTextMode?: ScriptRowTextMode | null
+			scriptRowTextScale?: number | null
 			theme?: UserTheme | null
 		}
 		if (body.scriptCps !== undefined && body.scriptCps !== null) {
@@ -158,6 +164,14 @@ export function registerAuthRoutes(app: Application): void {
 			return
 		}
 		if (
+			body.scriptRowTextScale !== undefined &&
+			body.scriptRowTextScale !== null &&
+			!isScriptRowTextScale(body.scriptRowTextScale)
+		) {
+			sendJson(res, 400, { error: 'scriptRowTextScale must be a number between 1 and 2, or null' })
+			return
+		}
+		if (
 			body.theme !== undefined &&
 			body.theme !== null &&
 			body.theme !== 'dark' &&
@@ -171,6 +185,8 @@ export function registerAuthRoutes(app: Application): void {
 			scriptCps: body.scriptCps === undefined ? undefined : body.scriptCps,
 			scriptRowTextMode:
 				body.scriptRowTextMode === undefined ? undefined : body.scriptRowTextMode,
+			scriptRowTextScale:
+				body.scriptRowTextScale === undefined ? undefined : body.scriptRowTextScale,
 			theme: body.theme === undefined ? undefined : body.theme
 		})
 		if (!updated) {

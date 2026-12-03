@@ -20,6 +20,24 @@ export function isScriptRowTextMode(value: unknown): value is ScriptRowTextMode 
 	return value === 'none' || value === 'excerpt' || value === 'full'
 }
 
+export const DEFAULT_SCRIPT_ROW_TEXT_SCALE = 1
+export const MIN_SCRIPT_ROW_TEXT_SCALE = 1
+export const MAX_SCRIPT_ROW_TEXT_SCALE = 2
+
+export function isScriptRowTextScale(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Number.isFinite(value) &&
+		value >= MIN_SCRIPT_ROW_TEXT_SCALE &&
+		value <= MAX_SCRIPT_ROW_TEXT_SCALE
+	)
+}
+
+/** Resolve the personal collapsed-row script text multiplier; invalid/unset means standard size. */
+export function resolveScriptRowTextScale(value: unknown): number {
+	return isScriptRowTextScale(value) ? value : DEFAULT_SCRIPT_ROW_TEXT_SCALE
+}
+
 /**
  * Resolve the effective script text mode for PART/story rows.
  */
