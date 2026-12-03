@@ -11,6 +11,8 @@ import { friendlyLabel } from '~/util/fieldLabels'
 import { useAppDispatch, useAppSelector } from '~/store/app'
 import { updateMyProfile } from '~/store/auth'
 
+const LISTED_SCRIPT_ROW_TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2]
+
 export const Route = createFileRoute('/_root/settings/profile')({
 	component: ProfileSettingsPage
 })
@@ -165,6 +167,11 @@ function ProfileSettingsPage() {
 						<option value="1.5">Extra large (150%)</option>
 						<option value="1.75">Huge (175%)</option>
 						<option value="2">Maximum (200%)</option>
+						{LISTED_SCRIPT_ROW_TEXT_SCALES.includes(scriptRowTextScale) ? null : (
+							<option value={String(scriptRowTextScale)}>
+								Custom ({Math.round(scriptRowTextScale * 100)}%)
+							</option>
+						)}
 					</Form.Select>
 					<Form.Text className="text-muted">
 						Scales only the excerpt/full script text in collapsed story rows, not titles or piece text.
