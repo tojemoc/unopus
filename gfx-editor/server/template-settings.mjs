@@ -18,7 +18,14 @@ const schemas = {
   'logo-bug': commonSchema,
   'source': commonSchema,
   'l3d-predstavovak': commonSchema,
-  'l3d-headline': { ...commonSchema, sublineDelay: { css: '--subline-delay', unit: 'ms', min: 0, max: 600000 } }
+  'l3d-headline': { ...commonSchema, sublineDelay: { css: '--subline-delay', unit: 'ms', min: 0, max: 600000 } },
+  'logo-counter': {
+    ...commonSchema,
+    logoFadeOut: { css: '--logo-fade-out', unit: 'ms', min: 0, max: 600000 },
+    counterFadeIn: { css: '--counter-fade-in', unit: 'ms', min: 0, max: 600000 },
+    counterFadeOut: { css: '--counter-fade-out', unit: 'ms', min: 0, max: 600000 },
+    logoFadeIn: { css: '--logo-fade-in', unit: 'ms', min: 0, max: 600000 }
+  }
 }
 const fail = (message, status = 400) => Object.assign(new Error(message), { status })
 const hash = source => createHash('sha256').update(source).digest('hex')
