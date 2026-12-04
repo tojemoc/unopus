@@ -147,33 +147,42 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 
 	useEffect(() => {
 		let cancelled = false
+		let latestRefreshChain = 0
 		let retryTimer: ReturnType<typeof setTimeout> | undefined
 		let boundaryTimer: ReturnType<typeof setTimeout> | undefined
-		const refreshWithRetry: (retryAttempt?: number) => void = (retryAttempt = 0) => {
+		const refreshWithRetry: (chainId: number, retryAttempt?: number) => void = (chainId, retryAttempt = 0) => {
 			void refreshStatuses().then((succeeded) => {
-				if (cancelled) return
+				if (cancelled || chainId !== latestRefreshChain) return
 				if (succeeded) {
 					clearTimeout(retryTimer)
+					retryTimer = undefined
 					return
 				}
 				if (retryAttempt >= MAX_STATUS_REFRESH_RETRIES) return
 				retryTimer = setTimeout(
 					() => {
-						if (!cancelled) refreshWithRetry(retryAttempt + 1)
+						retryTimer = undefined
+						if (!cancelled && chainId === latestRefreshChain) refreshWithRetry(chainId, retryAttempt + 1)
 					},
 					Math.min(30000, 2000 * 2 ** retryAttempt)
 				)
 			})
 		}
+		const startRefreshChain = () => {
+			const chainId = ++latestRefreshChain
+			clearTimeout(retryTimer)
+			retryTimer = undefined
+			refreshWithRetry(chainId)
+		}
 
-		refreshWithRetry()
+		startRefreshChain()
 		// Current IANA zone offsets are quarter-hour aligned, so quarter-hour ticks cover
 		// every status timezone's midnight without assuming the browser's timezone.
 		const scheduleDateBoundaryRefresh = () => {
 			const now = Date.now()
 			const nextTick = (Math.floor(now / DATE_BOUNDARY_REFRESH_INTERVAL_MS) + 1) * DATE_BOUNDARY_REFRESH_INTERVAL_MS + 50
 			boundaryTimer = setTimeout(() => {
-				refreshWithRetry()
+				startRefreshChain()
 				scheduleDateBoundaryRefresh()
 			}, nextTick - now)
 		}

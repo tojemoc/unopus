@@ -1,3 +1,36 @@
+type SuspendedAnchorState = {
+	originalOverflowAnchor: string
+	pendingCorrections: number
+}
+
+const suspendedScrollAnchors = new WeakMap<HTMLElement, SuspendedAnchorState>()
+
+/** Disable browser scroll anchoring until every overlapping manual correction completes. */
+export function suspendBrowserAnchoring(target: HTMLElement): () => void {
+	const existing = suspendedScrollAnchors.get(target)
+	if (existing) {
+		existing.pendingCorrections += 1
+	} else {
+		suspendedScrollAnchors.set(target, {
+			originalOverflowAnchor: target.style.overflowAnchor,
+			pendingCorrections: 1
+		})
+		target.style.overflowAnchor = 'none'
+	}
+
+	let released = false
+	return () => {
+		if (released) return
+		released = true
+		const state = suspendedScrollAnchors.get(target)
+		if (!state) return
+		state.pendingCorrections -= 1
+		if (state.pendingCorrections > 0) return
+		target.style.overflowAnchor = state.originalOverflowAnchor
+		suspendedScrollAnchors.delete(target)
+	}
+}
+
 /** Run a DOM-shrinking/growing update while keeping `anchor` at the same viewport position. */
 export function preserveViewportPosition(anchor: Element | null | undefined, update: () => void): void {
 	if (!anchor) {
@@ -11,17 +44,14 @@ export function preserveViewportPosition(anchor: Element | null | undefined, upd
 	const contentOffset =
 		scroller instanceof HTMLElement ? offsetWithinScroller(scroller) : offsetWithinWindow
 	const scrollAnchorTarget = scroller instanceof HTMLElement ? scroller : document.documentElement
-	const previousOverflowAnchor = scrollAnchorTarget.style.overflowAnchor
-	scrollAnchorTarget.style.overflowAnchor = 'none'
-	const restoreBrowserAnchoring = () => {
-		scrollAnchorTarget.style.overflowAnchor = previousOverflowAnchor
-	}
+	const releaseBrowserAnchoring = suspendBrowserAnchoring(scrollAnchorTarget)
 
-	const beforeOffset = contentOffset()
+	let beforeOffset: number
 	try {
+		beforeOffset = contentOffset()
 		update()
 	} catch (error) {
-		restoreBrowserAnchoring()
+		releaseBrowserAnchoring()
 		throw error
 	}
 	requestAnimationFrame(() => {
@@ -36,7 +66,7 @@ export function preserveViewportPosition(anchor: Element | null | undefined, upd
 					window.scrollBy({ top: delta, behavior: 'instant' as ScrollBehavior })
 				}
 			} finally {
-				restoreBrowserAnchoring()
+				releaseBrowserAnchoring()
 			}
 		})
 	})
