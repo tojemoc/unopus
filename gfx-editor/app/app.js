@@ -19,7 +19,8 @@ const templates = [
   { id: 'source', title: 'Zdroj', fields: { source: 'Zdroj', transitionDuration: 'Trvanie animácie · ms', easeOutDuration: 'Spomalenie pred koncom · ms (0 = lineárne)', easeOutSlope: 'Sklon easing-u · 1–8 (vyššie = prudšie)' }, data: { source: 'TASR', transitionDuration: 500, easeOutDuration: 300, easeOutSlope: 4 } },
   { id: 'pocasie', title: 'Počasie', fields: { BA_temp: 'Bratislava · °C', BA_img: 'Bratislava · ikonka', TT_temp: 'Trnava · °C', TT_img: 'Trnava · ikonka', NR_temp: 'Nitra · °C', NR_img: 'Nitra · ikonka', TN_temp: 'Trenčín · °C', TN_img: 'Trenčín · ikonka', ZA_temp: 'Žilina · °C', ZA_img: 'Žilina · ikonka', BB_temp: 'Banská Bystrica · °C', BB_img: 'Banská Bystrica · ikonka', KE_temp: 'Košice · °C', KE_img: 'Košice · ikonka', PO_temp: 'Prešov · °C', PO_img: 'Prešov · ikonka' }, choices: { BA_img: weatherOptions, TT_img: weatherOptions, NR_img: weatherOptions, TN_img: weatherOptions, ZA_img: weatherOptions, BB_img: weatherOptions, KE_img: weatherOptions, PO_img: weatherOptions }, data: { BA_temp: '14', TT_temp: '13', NR_temp: '12', TN_temp: '11', ZA_temp: '9', BB_temp: '10', KE_temp: '12', PO_temp: '10', BA_img: 'sunny', TT_img: 'partly-cloudy', NR_img: 'sunny', TN_img: 'rain', ZA_img: 'snow', BB_img: 'cloudy', KE_img: 'wind', PO_img: 'rain', grow_duration: 600 } },
   { id: 'outro', title: 'Outro', fields: { headline: 'Titulok', transitionDuration: 'Trvanie animácie · ms', easeOutDuration: 'Spomalenie pred koncom · ms (0 = lineárne)', easeOutSlope: 'Sklon easing-u · 1–8 (vyššie = prudšie)' }, data: { headline: 'Ďakujeme, že ste s nami', transitionDuration: 1200, easeOutDuration: 600, easeOutSlope: 4 } },
-  { id: 'logo-bug', title: 'Logo bug', fields: { text: 'Zobraziť text (true / false)', transitionDuration: 'Trvanie animácie · ms', easeOutDuration: 'Spomalenie pred koncom · ms (0 = lineárne)', easeOutSlope: 'Sklon easing-u · 1–8 (vyššie = prudšie)' }, data: { text: true, transitionDuration: 1200, easeOutDuration: 600, easeOutSlope: 4 } }
+  { id: 'logo-bug', title: 'Logo bug', fields: { text: 'Zobraziť text (true / false)', transitionDuration: 'Trvanie animácie · ms', easeOutDuration: 'Spomalenie pred koncom · ms (0 = lineárne)', easeOutSlope: 'Sklon easing-u · 1–8 (vyššie = prudšie)' }, data: { text: true, transitionDuration: 1200, easeOutDuration: 600, easeOutSlope: 4 } },
+  { id: 'logo-counter', title: 'Logo časomiera', fields: { hidden: 'Skryté (true / false)', seconds: 'Sekundy', showCounter: 'Zobraziť časomieru (true / false)', counterWindowSeconds: 'Dĺžka zobrazenia · s', transitionDuration: 'Trvanie animácie · ms', easeOutDuration: 'Spomalenie pred koncom · ms (0 = lineárne)', easeOutSlope: 'Sklon easing-u · 1–8 (vyššie = prudšie)', logoFadeOut: 'Zánik loga · ms', counterFadeIn: 'Príchod čísla · ms', counterFadeOut: 'Zánik čísla · ms', logoFadeIn: 'Návrat loga · ms' }, data: { hidden: false, seconds: 100, showCounter: true, counterWindowSeconds: 5, transitionDuration: 1000, easeOutDuration: 300, easeOutSlope: 4, logoFadeOut: 300, counterFadeIn: 300, counterFadeOut: 300, logoFadeIn: 300 } }
 ]
 const $ = id => document.getElementById(id)
 const storageKey = 'sofie-graphics-preview-v1'
@@ -74,7 +75,8 @@ const settingKeys = {
   'logo-bug': ['transitionDuration', 'easeOutDuration', 'easeOutSlope'],
   'source': ['transitionDuration', 'easeOutDuration', 'easeOutSlope'],
   'l3d-predstavovak': ['transitionDuration', 'easeOutDuration', 'easeOutSlope'],
-  'l3d-headline': ['transitionDuration', 'easeOutDuration', 'easeOutSlope', 'sublineDelay']
+  'l3d-headline': ['transitionDuration', 'easeOutDuration', 'easeOutSlope', 'sublineDelay'],
+  'logo-counter': ['transitionDuration', 'easeOutDuration', 'easeOutSlope', 'logoFadeOut', 'counterFadeIn', 'counterFadeOut', 'logoFadeIn']
 }
 const frame = $('frame')
 const fonts = `

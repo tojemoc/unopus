@@ -9,13 +9,16 @@ const values = { transitionDuration: 1500, easeOutDuration: 1400, easeOutSlope: 
 
 function templateSource(template) {
 	const sublineDelay = template === 'l3d-headline' ? '  --subline-delay: 120ms;\n' : ''
+	const counterFades = template === 'logo-counter'
+		? '  --logo-fade-out: 300ms;\n  --counter-fade-in: 300ms;\n  --counter-fade-out: 300ms;\n  --logo-fade-in: 300ms;\n'
+		: ''
 	return `<!doctype html>
 <html><head><style>
 :root {
   --transition-duration: 600ms;
   --ease-out-duration: 0ms;
   --ease-out-slope: 2;
-${sublineDelay}}
+${sublineDelay}${counterFades}}
 </style></head><body><div>layout must stay intact</div><script>window.play = () => {}</script></body></html>
 `
 }
@@ -84,4 +87,14 @@ for (const template of ['l3d-tema', 'l3d-mod', 'l3d-predstavovak', 'l3d-syn', 'l
 	assert.equal(updated.replace(/:root\s*\{[^}]*\}/, ''), source.replace(/:root\s*\{[^}]*\}/, ''))
 	await assert.rejects(saveSettings(root, { template, version: saved.version, values: { ...temaValues, sublineDelay: 180 } }), { status: 400 })
 	assert.equal(await readFile(file, 'utf8'), updated)
+})
+
+test('logo-counter saves motion and counter fade defaults without refusing its extra settings', async t => {
+	const { root, file, source, initial } = await fixture(t, 'logo-counter')
+	const values = Object.fromEntries(Object.entries(initial.values).map(([key, value]) => [key, value + (key === 'easeOutSlope' ? 1 : 10)]))
+	const saved = await saveSettings(root, { template: 'logo-counter', version: initial.version, values })
+	assert.deepEqual((await readSettings(root, 'logo-counter')).values, values)
+	assert.equal(await readFile(resolve(root, saved.backup), 'utf8'), source)
+	const updated = await readFile(file, 'utf8')
+	assert.equal(updated.replace(/:root\s*\{[^}]*\}/, ''), source.replace(/:root\s*\{[^}]*\}/, ''))
 })
