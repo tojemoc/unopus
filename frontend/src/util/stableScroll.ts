@@ -10,17 +10,33 @@ export function preserveViewportPosition(anchor: Element | null | undefined, upd
 	const offsetWithinWindow = () => anchor.getBoundingClientRect().top + window.scrollY
 	const contentOffset =
 		scroller instanceof HTMLElement ? offsetWithinScroller(scroller) : offsetWithinWindow
+	const scrollAnchorTarget = scroller instanceof HTMLElement ? scroller : document.documentElement
+	const previousOverflowAnchor = scrollAnchorTarget.style.overflowAnchor
+	scrollAnchorTarget.style.overflowAnchor = 'none'
+	const restoreBrowserAnchoring = () => {
+		scrollAnchorTarget.style.overflowAnchor = previousOverflowAnchor
+	}
+
 	const beforeOffset = contentOffset()
-	update()
+	try {
+		update()
+	} catch (error) {
+		restoreBrowserAnchoring()
+		throw error
+	}
 	requestAnimationFrame(() => {
 		requestAnimationFrame(() => {
-			if (!anchor.isConnected) return
-			const delta = contentOffset() - beforeOffset
-			if (!delta) return
-			if (scroller instanceof HTMLElement) {
-				scroller.scrollTop += delta
-			} else {
-				window.scrollBy({ top: delta, behavior: 'instant' as ScrollBehavior })
+			try {
+				if (!anchor.isConnected) return
+				const delta = contentOffset() - beforeOffset
+				if (!delta) return
+				if (scroller instanceof HTMLElement) {
+					scroller.scrollTop += delta
+				} else {
+					window.scrollBy({ top: delta, behavior: 'instant' as ScrollBehavior })
+				}
+			} finally {
+				restoreBrowserAnchoring()
 			}
 		})
 	})
