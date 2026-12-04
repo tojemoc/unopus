@@ -16,6 +16,7 @@ import {
 	DEFAULT_DAILY_CLONE_TIMEZONE,
 	getDailyGeneratedDate,
 	hasDailyCloneTimePassed,
+	isDailyCloneWeekdayEnabled,
 	isValidIanaTimeZone,
 	offsetDateString
 } from '../dailyGenerationTime'
@@ -26,6 +27,7 @@ export {
 	getDailyGeneratedDate,
 	getLocalWallClockParts,
 	hasDailyCloneTimePassed,
+	isDailyCloneWeekdayEnabled,
 	isValidDailyCloneTime,
 	isValidIanaTimeZone
 } from '../dailyGenerationTime'
@@ -665,6 +667,10 @@ export async function generateDailyRundownIfNeeded(
 	const todayDate = getDailyGeneratedDate(now, timezone)
 	const generatedDate = options.dateOverride ?? todayDate
 
+	if (!options.force && !isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)) {
+		return null
+	}
+
 	const cloneTime = settings.dailyCloneTime?.trim()
 	if (!options.force) {
 		if (!cloneTime) {
@@ -866,7 +872,8 @@ export async function getDailyGenerationStatusForTemplate(
 			generatedDate,
 			timezone,
 			status: row?.status ?? null,
-			rundownId: null
+			rundownId: null,
+			generationEnabled: isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)
 		}
 	}
 
@@ -877,7 +884,8 @@ export async function getDailyGenerationStatusForTemplate(
 			generatedDate,
 			timezone,
 			status: null,
-			rundownId: null
+			rundownId: null,
+			generationEnabled: isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)
 		}
 	}
 	return {
@@ -885,7 +893,8 @@ export async function getDailyGenerationStatusForTemplate(
 		timezone,
 		status: 'completed',
 		rundownId: row.rundownId,
-		rundownName: rundown.name
+		rundownName: rundown.name,
+		generationEnabled: isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)
 	}
 }
 
@@ -946,6 +955,10 @@ export async function generateConfiguredDailyRundownRangeIfNeeded(
 	const results: DailyRangeGenerationResult[] = []
 	for (let offset = -pastDays; offset <= aheadDays; offset++) {
 		const generatedDate = offsetDateString(todayDate, offset)
+		if (!isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)) {
+			results.push({ generatedDate, result: null })
+			continue
+		}
 		try {
 			const result = await generateDailyRundownIfNeeded(templateId, {
 				...options,

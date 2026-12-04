@@ -87,6 +87,23 @@ async function validateDailyTemplateSettings(
 		normalized.dailyCloneTime = undefined
 	}
 
+	if (normalized.dailyCloneWeekdays !== undefined) {
+		if (!Array.isArray(normalized.dailyCloneWeekdays)) {
+			return {
+				error: new Error('Invalid dailyCloneWeekdays — expected an array of ISO weekdays 1–7'),
+				normalized
+			}
+		}
+		const weekdays = [...new Set(normalized.dailyCloneWeekdays.map(Number))].sort((a, b) => a - b)
+		if (weekdays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) {
+			return {
+				error: new Error('Invalid dailyCloneWeekdays — expected integers 1–7 (Monday–Sunday)'),
+				normalized
+			}
+		}
+		normalized.dailyCloneWeekdays = weekdays
+	}
+
 	for (const key of ['dailyClonePastDays', 'dailyCloneAheadDays'] as const) {
 		const value = normalized[key]
 		if (value === undefined || value === null) {
@@ -233,7 +250,8 @@ export const mutations = {
 			ignoreCoreContentStatus: normalized.ignoreCoreContentStatus,
 			dailyCloneTimezone: normalized.dailyCloneTimezone,
 			dailyCloneTime: normalized.dailyCloneTime,
-			dailyTemplateRundownId: normalized.dailyTemplateRundownId
+			dailyTemplateRundownId: normalized.dailyTemplateRundownId,
+			dailyCloneWeekdays: normalized.dailyCloneWeekdays
 		}
 
 		if (update.previewBaseUrl !== undefined && update.previewBaseUrl !== '') {

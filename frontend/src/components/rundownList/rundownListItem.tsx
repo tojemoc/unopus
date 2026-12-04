@@ -100,7 +100,7 @@ export function RundownListItem({
 									</Link>
 								</>
 							) : (
-								<span>Not generated today</span>
+								<span>{status?.generationEnabled === false ? 'No show scheduled today' : 'Not generated today'}</span>
 							)}
 							{rundown.isTemplate && (
 								<Button

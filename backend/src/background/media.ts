@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'path'
 import process from 'node:process'
 import { db } from './db'
+import { normalizeRundownMediaFolderPath } from './rundownMediaFolder.js'
 import type { DBRundown, MediaFileEntry } from './interfaces'
 import {
 	isValidHttpUrl,
@@ -328,6 +329,19 @@ function readRundownExpectedStartTimeSync(rundownId: string): number | undefined
 	}
 }
 
+function readRundownMediaFolderOverrideSync(rundownId: string): string | undefined {
+	try {
+		const row = db
+			.prepare(`SELECT document FROM rundowns WHERE id = ? LIMIT 1;`)
+			.get(rundownId) as DBRundown | undefined
+		if (!row) return undefined
+		const parsed = JSON.parse(row.document) as { mediaFolderPath?: unknown }
+		return normalizeRundownMediaFolderPath(parsed.mediaFolderPath)
+	} catch {
+		return undefined
+	}
+}
+
 /** NAS project ordering folder inside `<yy>_PROJEKTY` — fixed per show. */
 const NAS_PROJECT_FOLDER = '016_Spravy_360s'
 /** Physical NAS subtree for persistent media; piece payloads keep flat logical paths. */
@@ -380,6 +394,11 @@ function getRundownBroadcastDayPath(rundownId: string): string {
 	return formatBroadcastDayPath(expectedStart !== undefined ? new Date(expectedStart) : new Date())
 }
 
+/** Clips folder for a rundown — explicit manual override first, then the broadcast date folder. */
+function getRundownClipsFolderPath(rundownId: string): string {
+	return readRundownMediaFolderOverrideSync(rundownId) ?? getRundownBroadcastDayPath(rundownId)
+}
+
 /**
  * Get the absolute path to the media folder for a rundown.
  * `clips` lives in the NAS project tree `<yy>_PROJEKTY/016_Spravy_360s/<MMDD>/`
@@ -389,7 +408,7 @@ function getRundownBroadcastDayPath(rundownId: string): string {
  */
 function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
 	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
-		return path.join(getIngestMediaRoot(), getRundownBroadcastDayPath(rundownId))
+		return path.join(getIngestMediaRoot(), getRundownClipsFolderPath(rundownId))
 	}
 	return resolveIngestSubdir(subdir)
 }
@@ -401,7 +420,7 @@ function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDI
 function getRelativeRundownMediaFolder(rundownId: string, subdir: string): string {
 	const safeSubdir = subdir.replace(/[/\\]/g, '')
 	if (safeSubdir === DEFAULT_SUBDIR) {
-		return getRundownBroadcastDayPath(rundownId)
+		return getRundownClipsFolderPath(rundownId)
 	}
 	return safeSubdir
 }

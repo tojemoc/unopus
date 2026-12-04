@@ -515,3 +515,37 @@ describe('isFfprobeAvailable', () => {
 		}
 	})
 })
+
+describe('rundown clips watchfolder override', () => {
+	it('uses the stored ingest-relative override instead of the broadcast date folder', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-override-'))
+		const rundownId = `test-rundown-override-${Date.now()}`
+		const overridePath = '26_PROJEKTY/999_other_show/0101'
+		fs.mkdirSync(path.join(ingestRoot, overridePath), { recursive: true })
+		fs.writeFileSync(path.join(ingestRoot, overridePath, 'special.mp4'), 'x')
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			rundownId,
+			JSON.stringify({
+				name: 'T',
+				sync: false,
+				isTemplate: false,
+				expectedStartTime: new Date(2025, 10, 30, 18, 30).getTime(),
+				mediaFolderPath: overridePath
+			})
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		try {
+			const listing = await listRundownMedia(rundownId, 'clips')
+			assert.equal(listing.folderPath, overridePath)
+			assert.deepEqual(listing.files.map((f) => f.path), [`${overridePath}/special.mp4`])
+		} finally {
+			if (previousRoot === undefined) delete process.env.INGEST_MEDIA_ROOT
+			else process.env.INGEST_MEDIA_ROOT = previousRoot
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(rundownId)
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+})

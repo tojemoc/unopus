@@ -2,6 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
 	getDailyGeneratedDate,
+	isoWeekdayForDateString,
+	isDailyCloneWeekdayEnabled,
 	hasDailyCloneTimePassed,
 	isValidDailyCloneTime,
 	isValidIanaTimeZone,
@@ -154,5 +156,19 @@ describe('offsetDateString', () => {
 
 	it('zero offset is identity', () => {
 		assert.equal(offsetDateString('2026-06-15', 0), '2026-06-15')
+	})
+})
+
+describe('daily clone weekdays', () => {
+	it('uses ISO weekdays for generated calendar dates', () => {
+		assert.equal(isoWeekdayForDateString('2024-06-17'), 1) // Monday
+		assert.equal(isoWeekdayForDateString('2024-06-23'), 7) // Sunday
+	})
+
+	it('defaults to enabled and honors an explicitly empty schedule', () => {
+		assert.equal(isDailyCloneWeekdayEnabled('2024-06-22', undefined), true)
+		assert.equal(isDailyCloneWeekdayEnabled('2024-06-22', [1, 2, 3, 4, 5]), false)
+		assert.equal(isDailyCloneWeekdayEnabled('2024-06-21', [1, 2, 3, 4, 5]), true)
+		assert.equal(isDailyCloneWeekdayEnabled('2024-06-21', []), false)
 	})
 })

@@ -13,6 +13,7 @@ import {
 import { getSocket } from '~/lib/socket'
 import { useToasts } from '~/components/toasts/useToasts'
 import { type PresenceEvictedPayload } from '~/hooks/usePresence'
+import { elementByDataId, preserveViewportPosition } from '~/util/stableScroll'
 
 type ScriptExpandContextValue = {
 	expandedPartId: string | null
@@ -24,13 +25,21 @@ const ScriptExpandContext = createContext<ScriptExpandContextValue | null>(null)
 
 export function ScriptExpandProvider({ children }: { children: ReactNode }) {
 	const toasts = useToasts()
-	const [expandedPartId, setExpandedPartId] = useState<string | null>(null)
+	const [expandedPartId, setExpandedPartIdState] = useState<string | null>(null)
 	const expandedPartIdRef = useRef(expandedPartId)
 	expandedPartIdRef.current = expandedPartId
 
+	const setExpandedPartId = useCallback<Dispatch<SetStateAction<string | null>>>((value) => {
+		const previous = expandedPartIdRef.current
+		const next = typeof value === 'function' ? value(previous) : value
+		const anchorId = next ?? previous
+		const anchor = anchorId ? elementByDataId('part-row', anchorId) : null
+		preserveViewportPosition(anchor, () => setExpandedPartIdState(next))
+	}, [])
+
 	const toggleExpandedPart = useCallback((partId: string) => {
 		setExpandedPartId((prev) => (prev === partId ? null : partId))
-	}, [])
+	}, [setExpandedPartId])
 
 	useEffect(() => {
 		const socket = getSocket()
@@ -58,7 +67,7 @@ export function ScriptExpandProvider({ children }: { children: ReactNode }) {
 
 	const value = useMemo(
 		() => ({ expandedPartId, setExpandedPartId, toggleExpandedPart }),
-		[expandedPartId, toggleExpandedPart]
+		[expandedPartId, setExpandedPartId, toggleExpandedPart]
 	)
 	return <ScriptExpandContext.Provider value={value}>{children}</ScriptExpandContext.Provider>
 }

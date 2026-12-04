@@ -236,7 +236,7 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 															</Link>
 														</>
 													) : (
-														<span className="text-muted">Not generated today</span>
+														<span className="text-muted">{status?.generationEnabled === false ? 'No show scheduled today' : 'Not generated today'}</span>
 													)}
 													<div className="mt-2">
 														<Button

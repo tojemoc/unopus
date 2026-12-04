@@ -42,6 +42,7 @@ import {
 	previewPayloadSnapshotKey
 } from '~/util/pieceName'
 import { fetchWhisperUrl, transcribeMedia } from '~/lib/mediaApi'
+import { resolvePartAutoName } from '~/util/partAutoName'
 import {
 	clampToFieldMaxLength,
 	findPayloadMaxLengthViolation,
@@ -615,6 +616,21 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 					bodyContent: 'Encountered an unexpected error'
 				})
 				return
+			}
+
+			const autoName = resolvePartAutoName(parentPart?.partType, piece.pieceType, mergedPayload)
+			const autoNameChanged =
+				autoName && piece.payload?.[autoName.fieldId] !== mergedPayload[autoName.fieldId]
+			if (autoName && autoNameChanged && parentPart && parentPart.name !== autoName.name) {
+				try {
+					await dispatch(updatePart({ part: { ...parentPart, name: autoName.name } })).unwrap()
+				} catch (e) {
+					console.error(e)
+					toasts.show({
+						headerContent: 'Naming story',
+						bodyContent: 'Piece saved, but the story name could not be updated'
+					})
+				}
 			}
 
 			const nextDuration = values.value.duration

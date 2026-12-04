@@ -21,6 +21,7 @@ import { Server, Socket } from 'socket.io'
 import type { AuthenticatedSocket } from '../auth/socketAuth'
 import { forbidRundownMutation } from '../auth/roles'
 import { isValidIanaTimeZone, retimeTimestampToDate } from '../dailyGenerationTime'
+import { normalizeRundownMediaFolderPath } from '../rundownMediaFolder.js'
 
 
 export async function mutateRundown(rundown: Rundown): Promise<MutatedRundown> {
@@ -59,10 +60,18 @@ export async function sendRundownDiffToCore(oldDocument: Rundown, newDocument: R
 export const mutations = {
 	async create(payload: MutationRundownCreate): Promise<{ result?: Rundown; error?: Error }> {
 		const id = payload.id || uuid()
+		let mediaFolderPath: string | undefined
+		try {
+			mediaFolderPath = normalizeRundownMediaFolderPath(payload.mediaFolderPath)
+		} catch (error) {
+			return { error: error instanceof Error ? error : new Error(String(error)) }
+		}
 		const document: Partial<MutationRundownCreate> = {
 			...payload,
+			mediaFolderPath,
 			sync: false
 		}
+		if (mediaFolderPath === undefined) delete document.mediaFolderPath
 		delete document.id
 		delete document.playlistId
 
@@ -134,6 +143,8 @@ export const mutations = {
 					if (!payload.idempotencyKey) delete createArgs.idempotencyKey
 
 					if (sourceRundown.isTemplate) {
+						// Template-generated rundowns always use the broadcast-date clips folder.
+						delete createArgs.mediaFolderPath
 						// Generating from a template lands on the generation date (server-local
 						// today for manual copies), keeping the template's time-of-day.
 						if (sourceRundown.expectedStartTime !== undefined) {
@@ -256,8 +267,16 @@ export const mutations = {
 		}
 	},
 	async update(payload: MutationRundownUpdate): Promise<{ result?: Rundown; error?: Error }> {
+		let normalizedMediaFolderPath: string | undefined
+		try {
+			normalizedMediaFolderPath = normalizeRundownMediaFolderPath(payload.mediaFolderPath)
+		} catch (error) {
+			return { error: error instanceof Error ? error : new Error(String(error)) }
+		}
 		const update = {
 			...payload,
+			// null is a JSON merge-patch delete; undefined would be dropped and leave the old override.
+			mediaFolderPath: payload.mediaFolderPath === null ? null : normalizedMediaFolderPath,
 			id: null,
 			playlistId: null
 		}
