@@ -137,6 +137,18 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 
 	useEffect(() => {
 		void refreshStatuses()
+		let timer: ReturnType<typeof setTimeout> | undefined
+		const scheduleMidnightRefresh = () => {
+			const now = new Date()
+			const nextMidnight = new Date(now)
+			nextMidnight.setHours(24, 0, 0, 50)
+			timer = setTimeout(() => {
+				void refreshStatuses()
+				scheduleMidnightRefresh()
+			}, nextMidnight.getTime() - now.getTime())
+		}
+		scheduleMidnightRefresh()
+		return () => clearTimeout(timer)
 	}, [refreshStatuses])
 
 	if (rundowns.length === 0) {

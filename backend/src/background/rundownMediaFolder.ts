@@ -8,11 +8,12 @@ export function normalizeRundownMediaFolderPath(value: unknown): string | undefi
 	if (typeof value !== 'string') {
 		throw new Error('mediaFolderPath must be a string')
 	}
-	const normalized = value.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
-	if (!normalized) return undefined
-	if (/^(?:[a-zA-Z]:)?\//.test(value.trim()) || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(normalized)) {
+	const converted = value.trim().replace(/\\/g, '/')
+	if (/^(?:[a-zA-Z]:)?\//.test(converted) || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(converted)) {
 		throw new Error('mediaFolderPath must be relative to the ingest media root')
 	}
+	const normalized = converted.replace(/^\/+/, '').replace(/\/+$/, '')
+	if (!normalized) return undefined
 	const parts = normalized.split('/')
 	if (parts.some((part) => !part || part === '.' || part === '..')) {
 		throw new Error('mediaFolderPath must not contain empty, dot, or parent-directory segments')

@@ -273,10 +273,11 @@ export const mutations = {
 		} catch (error) {
 			return { error: error instanceof Error ? error : new Error(String(error)) }
 		}
+		const hasMediaFolderPath = Object.prototype.hasOwnProperty.call(payload, 'mediaFolderPath')
 		const update = {
 			...payload,
-			// null is a JSON merge-patch delete; undefined would be dropped and leave the old override.
-			mediaFolderPath: payload.mediaFolderPath === null ? null : normalizedMediaFolderPath,
+			// null is a JSON merge-patch delete; an omitted property must stay omitted.
+			...(hasMediaFolderPath ? { mediaFolderPath: normalizedMediaFolderPath ?? null } : {}),
 			id: null,
 			playlistId: null
 		}

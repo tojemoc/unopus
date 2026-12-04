@@ -408,7 +408,7 @@ function getRundownClipsFolderPath(rundownId: string): string {
  */
 function getRundownMediaFolder(rundownId: string, subdir: string = DEFAULT_SUBDIR): string {
 	if (subdir.replace(/[/\\]/g, '') === DEFAULT_SUBDIR) {
-		return path.join(getIngestMediaRoot(), getRundownClipsFolderPath(rundownId))
+		return resolveMediaAbsolutePath(getRundownClipsFolderPath(rundownId))
 	}
 	return resolveIngestSubdir(subdir)
 }

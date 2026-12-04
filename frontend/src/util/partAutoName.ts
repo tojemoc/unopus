@@ -34,5 +34,9 @@ export function resolvePartAutoName(
 		const name = textValue(payload.headline)
 		return name ? { fieldId: 'headline', name } : null
 	}
+	if (partType === 'syn' && (pieceType === 'l3d-sjv' || pieceType === 'l3d-sport')) {
+		const name = textValue(payload.headline)
+		return name ? { fieldId: 'headline', name } : null
+	}
 	return null
 }

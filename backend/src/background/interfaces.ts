@@ -600,7 +600,7 @@ export type MutationPartMove = {
 
 export type MutationPartRead = Pick<Part, 'id' | 'rundownId' | 'segmentId' | 'rank'>
 
-export type MutationPartUpdate = Part
+export type MutationPartUpdate = Pick<Part, 'id' | 'playlistId' | 'rundownId' | 'segmentId'> & Partial<Part>
 
 export type MutationPartDelete = Pick<Part, 'id'>
 

@@ -178,6 +178,39 @@ describe('daily clips folder', () => {
 		}
 	})
 
+	it('resolves a clips override through the persistent-media alias', async () => {
+		const restoreSettings = clearSettingsIngestMediaRoot()
+		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))
+		const rundownId = `test-rundown-override-${Date.now()}`
+		const physicalLoops = path.join(ingestRoot, '99_TECH/01_CCG_INGEST/loops')
+		fs.mkdirSync(physicalLoops, { recursive: true })
+		fs.writeFileSync(path.join(physicalLoops, 'bg_music_a.wav'), 'x')
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			rundownId,
+			JSON.stringify({ name: 'T', sync: false, isTemplate: false, mediaFolderPath: 'loops' })
+		)
+		const previousRoot = process.env.INGEST_MEDIA_ROOT
+		process.env.INGEST_MEDIA_ROOT = ingestRoot
+		try {
+			const listing = await listRundownMedia(rundownId, 'clips')
+			assert.equal(listing.folderPath, 'loops')
+			assert.equal(listing.absoluteFolderPath, physicalLoops)
+			assert.deepEqual(
+				listing.files.map((f) => f.path),
+				['loops/bg_music_a.wav']
+			)
+		} finally {
+			if (previousRoot === undefined) {
+				delete process.env.INGEST_MEDIA_ROOT
+			} else {
+				process.env.INGEST_MEDIA_ROOT = previousRoot
+			}
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(rundownId)
+			fs.rmSync(ingestRoot, { recursive: true, force: true })
+			restoreSettings()
+		}
+	})
+
 	it('falls back to today when the rundown does not exist', async () => {
 		const restoreSettings = clearSettingsIngestMediaRoot()
 		const ingestRoot = fs.mkdtempSync(path.join(os.tmpdir(), 're-ingest-'))

@@ -16,7 +16,9 @@ describe('resolvePartAutoName', () => {
 		for (const [partType, pieceType] of [
 			['ilu', 'l3d-headline'],
 			['sjv', 'l3d-sjv'],
-			['sport', 'l3d-sport']
+			['sport', 'l3d-sport'],
+			['syn', 'l3d-sjv'],
+			['syn', 'l3d-sport']
 		] as const) {
 			assert.deepEqual(
 				resolvePartAutoName(partType, pieceType, { headline: '  Nadpis  ' }),

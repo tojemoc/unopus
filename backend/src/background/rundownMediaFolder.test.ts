@@ -11,6 +11,7 @@ describe('normalizeRundownMediaFolderPath', () => {
 
 	it('rejects absolute paths and parent traversal', () => {
 		assert.throws(() => normalizeRundownMediaFolderPath('/tmp/x'))
+		assert.throws(() => normalizeRundownMediaFolderPath('\\\\tmp\\\\x'))
 		assert.throws(() => normalizeRundownMediaFolderPath('../x'))
 		assert.throws(() => normalizeRundownMediaFolderPath('C:/x'))
 	})

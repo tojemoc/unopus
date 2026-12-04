@@ -5,12 +5,17 @@ export function preserveViewportPosition(anchor: Element | null | undefined, upd
 		return
 	}
 	const scroller = anchor.closest('.rundown-sidebar-scroll')
-	const beforeTop = anchor.getBoundingClientRect().top
+	const offsetWithinScroller = (element: HTMLElement) => () =>
+		anchor.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
+	const offsetWithinWindow = () => anchor.getBoundingClientRect().top + window.scrollY
+	const contentOffset =
+		scroller instanceof HTMLElement ? offsetWithinScroller(scroller) : offsetWithinWindow
+	const beforeOffset = contentOffset()
 	update()
 	requestAnimationFrame(() => {
 		requestAnimationFrame(() => {
 			if (!anchor.isConnected) return
-			const delta = anchor.getBoundingClientRect().top - beforeTop
+			const delta = contentOffset() - beforeOffset
 			if (!delta) return
 			if (scroller instanceof HTMLElement) {
 				scroller.scrollTop += delta
