@@ -10,7 +10,7 @@ import { ManifestFieldType, TypeManifestEntity } from '~backend/background/inter
 import { FieldInfo } from '../form'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { useAppDispatch, useAppSelector } from '~/store/app'
+import { useAppDispatch, useAppSelector, useAppStore } from '~/store/app'
 import { removePiece, updatePiece } from '~/store/pieces'
 import { updatePart } from '~/store/parts'
 import { useToasts } from '../toasts/useToasts'
@@ -42,6 +42,7 @@ import {
 	previewPayloadSnapshotKey
 } from '~/util/pieceName'
 import { fetchWhisperUrl, transcribeMedia } from '~/lib/mediaApi'
+import { resolvePartAutoName } from '~/util/partAutoName'
 import {
 	clampToFieldMaxLength,
 	findPayloadMaxLengthViolation,
@@ -545,6 +546,7 @@ function SourceToggleField({
 
 export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 	const dispatch = useAppDispatch()
+	const store = useAppStore()
 	const toasts = useToasts()
 
 	const manifest = useAppSelector((state) =>
@@ -617,6 +619,33 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 				return
 			}
 
+			const currentPart = store.getState().parts.parts.find((p) => p.id === piece.partId) ?? parentPart
+			const autoName = resolvePartAutoName(currentPart?.partType, piece.pieceType, mergedPayload)
+			const autoNameChanged =
+				autoName && piece.payload?.[autoName.fieldId] !== mergedPayload[autoName.fieldId]
+			let partForDurationSync = currentPart
+			if (autoName && autoNameChanged && currentPart && currentPart.name !== autoName.name) {
+				try {
+					partForDurationSync = await dispatch(
+						updatePart({
+							part: {
+								id: currentPart.id,
+								playlistId: currentPart.playlistId,
+								rundownId: currentPart.rundownId,
+								segmentId: currentPart.segmentId,
+								name: autoName.name
+							}
+						})
+					).unwrap()
+				} catch (e) {
+					console.error(e)
+					toasts.show({
+						headerContent: 'Naming story',
+						bodyContent: 'Piece saved, but the story name could not be updated'
+					})
+				}
+			}
+
 			const nextDuration = values.value.duration
 			const mediaSync = durationFromMediaRef.current
 			if (mediaSync === 'set' || mediaSync === 'clear') {
@@ -629,16 +658,19 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 							? nextDuration
 							: null
 				const shouldSyncPart =
-					parentPart &&
+					partForDurationSync &&
 					(mediaSync === 'clear'
-						? parentPart.duration !== undefined && parentPart.duration !== null
-						: partDuration !== null && parentPart.duration !== partDuration)
-				if (shouldSyncPart && parentPart) {
+						? partForDurationSync.duration !== undefined && partForDurationSync.duration !== null
+						: partDuration !== null && partForDurationSync.duration !== partDuration)
+				if (shouldSyncPart && partForDurationSync) {
 					try {
 						await dispatch(
 							updatePart({
 								part: {
-									...parentPart,
+									id: partForDurationSync.id,
+									playlistId: partForDurationSync.playlistId,
+									rundownId: partForDurationSync.rundownId,
+									segmentId: partForDurationSync.segmentId,
 									duration: partDuration
 								}
 							})

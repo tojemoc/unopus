@@ -40,6 +40,12 @@ export interface Rundown extends IHasPayload {
 	/** Date of when the rundown is supposed to end */
 	expectedEndTime?: number
 
+	/**
+	 * Optional clips watchfolder override, relative to the ingest media root.
+	 * Empty/undefined uses the broadcast-date folder derived from expectedStartTime.
+	 */
+	mediaFolderPath?: string | null
+
 	/** Daily-generation attempt id stamped when cloned from the daily template flow. */
 	attemptId?: string
 	/** Durable idempotency key linking this rundown to a dailyGenerations reservation. */
@@ -384,6 +390,11 @@ export interface ApplicationSettings {
 	 */
 	dailyCloneAheadDays?: number
 	/**
+	 * ISO weekdays (1 = Monday … 7 = Sunday) on which scheduled generation runs.
+	 * Undefined means every day; an empty array disables scheduled generation.
+	 */
+	dailyCloneWeekdays?: number[]
+	/**
 	 * Default characters-per-second for script reading-time estimates.
 	 * Users can override with a personal CPS on their account (null = use this default).
 	 */
@@ -447,6 +458,8 @@ export interface DailyGenerationStatusResult {
 	status: DailyGenerationStatus | null
 	rundownId: string | null
 	rundownName?: string
+	/** Whether the generated date is selected in dailyCloneWeekdays. */
+	generationEnabled: boolean
 }
 
 export interface DailyGenerationResult {
@@ -587,7 +600,7 @@ export type MutationPartMove = {
 
 export type MutationPartRead = Pick<Part, 'id' | 'rundownId' | 'segmentId' | 'rank'>
 
-export type MutationPartUpdate = Part
+export type MutationPartUpdate = Pick<Part, 'id' | 'playlistId' | 'rundownId' | 'segmentId'> & Partial<Part>
 
 export type MutationPartDelete = Pick<Part, 'id'>
 

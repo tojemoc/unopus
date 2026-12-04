@@ -1,6 +1,6 @@
 import { Card, Col, Row, Button } from 'react-bootstrap'
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BsGear } from 'react-icons/bs'
 import type { Rundown, RundownStats } from '~backend/background/interfaces'
 import { useAppSelector } from '~/store/app'
@@ -61,10 +61,14 @@ interface RundownListGroupedProps {
 	rundowns: Rundown[]
 }
 
+const DATE_BOUNDARY_REFRESH_INTERVAL_MS = 15 * 60 * 1000
+const MAX_STATUS_REFRESH_RETRIES = 4
+
 export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 	const coreStatus = useAppSelector((s) => s.coreConnectionStatus.status)
 	const [statuses, setStatuses] = useState<Record<string, TemplateDailyStatus>>({})
 	const [stats, setStats] = useState<Record<string, RundownStats>>({})
+	const statusRequestSeq = useRef(0)
 	const [settingsRundownId, setSettingsRundownId] = useState<string | null>(null)
 	// Resolve live from the store so the modal closes when the rundown is deleted
 	// and reflects external updates while open.
@@ -114,20 +118,26 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 		}
 	}, [rundowns])
 
-	const refreshStatuses = useCallback(async () => {
+	const refreshStatuses = useCallback(async (): Promise<boolean> => {
 		if (!hasTemplates) {
+			statusRequestSeq.current += 1
 			setStatuses({})
-			return
+			return true
 		}
+		const seq = ++statusRequestSeq.current
 		try {
 			const list = await fetchDailyGenerationStatuses()
 			const next: Record<string, TemplateDailyStatus> = {}
 			for (const status of list) {
 				next[status.templateId] = status
 			}
-			setStatuses(next)
+			if (seq === statusRequestSeq.current) {
+				setStatuses(next)
+			}
+			return true
 		} catch (error) {
 			console.error(error)
+			return false
 		}
 	}, [hasTemplates])
 
@@ -136,7 +146,52 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 	})
 
 	useEffect(() => {
-		void refreshStatuses()
+		let cancelled = false
+		let latestRefreshChain = 0
+		let retryTimer: ReturnType<typeof setTimeout> | undefined
+		let boundaryTimer: ReturnType<typeof setTimeout> | undefined
+		const refreshWithRetry: (chainId: number, retryAttempt?: number) => void = (chainId, retryAttempt = 0) => {
+			void refreshStatuses().then((succeeded) => {
+				if (cancelled || chainId !== latestRefreshChain) return
+				if (succeeded) {
+					clearTimeout(retryTimer)
+					retryTimer = undefined
+					return
+				}
+				if (retryAttempt >= MAX_STATUS_REFRESH_RETRIES) return
+				retryTimer = setTimeout(
+					() => {
+						retryTimer = undefined
+						if (!cancelled && chainId === latestRefreshChain) refreshWithRetry(chainId, retryAttempt + 1)
+					},
+					Math.min(30000, 2000 * 2 ** retryAttempt)
+				)
+			})
+		}
+		const startRefreshChain = () => {
+			const chainId = ++latestRefreshChain
+			clearTimeout(retryTimer)
+			retryTimer = undefined
+			refreshWithRetry(chainId)
+		}
+
+		startRefreshChain()
+		// Current IANA zone offsets are quarter-hour aligned, so quarter-hour ticks cover
+		// every status timezone's midnight without assuming the browser's timezone.
+		const scheduleDateBoundaryRefresh = () => {
+			const now = Date.now()
+			const nextTick = (Math.floor(now / DATE_BOUNDARY_REFRESH_INTERVAL_MS) + 1) * DATE_BOUNDARY_REFRESH_INTERVAL_MS + 50
+			boundaryTimer = setTimeout(() => {
+				startRefreshChain()
+				scheduleDateBoundaryRefresh()
+			}, nextTick - now)
+		}
+		scheduleDateBoundaryRefresh()
+		return () => {
+			cancelled = true
+			clearTimeout(retryTimer)
+			clearTimeout(boundaryTimer)
+		}
 	}, [refreshStatuses])
 
 	if (rundowns.length === 0) {
@@ -236,7 +291,7 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 															</Link>
 														</>
 													) : (
-														<span className="text-muted">Not generated today</span>
+														<span className="text-muted">{status?.generationEnabled === false ? 'No show scheduled today' : 'Not generated today'}</span>
 													)}
 													<div className="mt-2">
 														<Button

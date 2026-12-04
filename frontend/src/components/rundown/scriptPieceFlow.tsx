@@ -220,6 +220,7 @@ export function ScriptPieceFlow({
 		nodes.push(
 			<span
 				key={piece.id}
+				data-piece-chip-id={piece.id}
 				role="button"
 				tabIndex={0}
 				draggable={chipDraggable}

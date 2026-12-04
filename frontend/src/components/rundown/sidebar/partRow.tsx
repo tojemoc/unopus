@@ -325,7 +325,7 @@ export function SidebarPartRow({ part }: { part: Part }) {
 	}
 
 	return (
-		<div className={`story-row-block${hiddenByFilter ? ' story-row-block--filtered' : ''}`}>
+		<div data-part-row-id={livePart.id} className={`story-row-block${hiddenByFilter ? ' story-row-block--filtered' : ''}`}>
 			<div
 				className={rowClass}
 				tabIndex={hiddenByFilter ? -1 : 0}

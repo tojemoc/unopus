@@ -28,7 +28,7 @@ export interface NewPartPayload {
 	payload?: Record<string, PayloadValue>
 }
 export interface UpdatePartPayload {
-	part: Part
+	part: MutationPartUpdate
 }
 export interface RemovePartPayload {
 	id: string

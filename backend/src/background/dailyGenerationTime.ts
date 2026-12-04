@@ -88,6 +88,24 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
  * Shift a `YYYY-MM-DD` calendar date by whole days. Pure calendar arithmetic in
  * UTC — the string is timezone-independent once extracted, so no DST concerns.
  */
+
+/**
+ * ISO weekday for a `YYYY-MM-DD` calendar date: 1 = Monday … 7 = Sunday.
+ * The generated date is already the local broadcast calendar date, so plain
+ * UTC date arithmetic is correct and timezone-independent.
+ */
+export function isoWeekdayForDateString(date: string): number {
+	const [year, month, day] = date.split('-').map(Number)
+	const jsDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+	return jsDay === 0 ? 7 : jsDay
+}
+
+/** Undefined means every day (back-compatible default); an empty array means no days. */
+export function isDailyCloneWeekdayEnabled(date: string, weekdays: number[] | undefined): boolean {
+	if (weekdays === undefined) return true
+	return weekdays.includes(isoWeekdayForDateString(date))
+}
+
 export function offsetDateString(date: string, dayOffset: number): string {
 	const [year, month, day] = date.split('-').map(Number)
 	const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset))

@@ -17,6 +17,7 @@ import { usePresenceFocus } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { syncWeatherFromImeteo } from '~/lib/weatherApi'
+import { elementByDataId, preserveViewportPosition } from '~/util/stableScroll'
 
 const L3D_VARIANT_LABELS: Record<string, string> = {
 	'l3d-headline': 'Headline',
@@ -88,6 +89,14 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		() => pieces.find((p) => p.id === expandedPieceId) ?? null,
 		[pieces, expandedPieceId]
 	)
+
+
+	const selectPiece = (pieceId: string | null) => {
+		const anchorId = pieceId ?? expandedPieceId
+		preserveViewportPosition(anchorId ? elementByDataId('piece-chip', anchorId) : null, () =>
+			setExpandedPieceId(pieceId)
+		)
+	}
 
 	const addableTypes = toolbarManifests(manifests, TypeManifestEntity.Piece)
 	const l3dVariants = toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d')
@@ -166,7 +175,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 					}
 				})
 			).unwrap()
-			setExpandedPieceId(created.id)
+			selectPiece(created.id)
 		} catch (e) {
 			console.error(e)
 			toasts.show({
@@ -298,7 +307,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 				pieces={pieces}
 				cps={scriptCps}
 				expandedPieceId={expandedPieceId}
-				onSelectPiece={readOnly ? () => undefined : setExpandedPieceId}
+				onSelectPiece={readOnly ? () => undefined : selectPiece}
 				onMovePiece={
 					readOnly
 						? undefined
@@ -313,7 +322,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 
 			{!readOnly && expandedPiece ? (
 				<div className="part-expanded-piece">
-					<PiecePropertiesForm piece={expandedPiece} />
+					<PiecePropertiesForm key={expandedPiece.id} piece={expandedPiece} />
 					<div className="part-expanded-piece__actions">
 						<Button
 							size="sm"
@@ -329,7 +338,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 						>
 							Cue at end
 						</Button>
-						<Button size="sm" variant="outline-secondary" onClick={() => setExpandedPieceId(null)}>
+						<Button size="sm" variant="outline-secondary" onClick={() => selectPiece(null)}>
 							Close piece
 						</Button>
 					</div>

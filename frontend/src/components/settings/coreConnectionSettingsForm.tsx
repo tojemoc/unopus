@@ -18,6 +18,17 @@ function normalizeOptionalUrl(value: string | undefined): string {
 	return trimmed.replace(/\/+$/, '')
 }
 
+
+const GENERATION_WEEKDAYS = [
+	[1, 'Monday'],
+	[2, 'Tuesday'],
+	[3, 'Wednesday'],
+	[4, 'Thursday'],
+	[5, 'Friday'],
+	[6, 'Saturday'],
+	[7, 'Sunday']
+] as const
+
 export function CoreConnectionSettingsForm({ settings }: { settings: ApplicationSettings }) {
 	const dispatch = useAppDispatch()
 	const toasts = useToasts()
@@ -409,6 +420,43 @@ export function CoreConnectionSettingsForm({ settings }: { settings: Application
 							<FieldInfo field={field} />
 						</>
 					)}
+				/>
+
+
+				<form.Field
+					name="dailyCloneWeekdays"
+					children={(field) => {
+						const selected = field.state.value ?? [1, 2, 3, 4, 5, 6, 7]
+						return (
+							<>
+								<Form.Group className="mb-3">
+									<Form.Label>{friendlyLabel('dailyCloneWeekdays')}</Form.Label>
+									<div className="d-flex flex-wrap gap-3">
+										{GENERATION_WEEKDAYS.map(([day, label]) => (
+											<Form.Check
+												key={day}
+												id={`dailyCloneWeekdays-${day}`}
+												type="checkbox"
+												label={label}
+												checked={selected.includes(day)}
+												onChange={(e) => {
+													const next = e.target.checked
+														? [...selected, day]
+														: selected.filter((selectedDay) => selectedDay !== day)
+													field.handleChange([...new Set(next)].sort((a, b) => a - b))
+												}}
+											/>
+										))}
+									</div>
+									<Form.Text className="text-muted">
+										Scheduled generation only creates rundowns for checked broadcast weekdays.
+										Uncheck every day to disable scheduled generation; Generate now remains manual.
+									</Form.Text>
+								</Form.Group>
+								<FieldInfo field={field} />
+							</>
+						)
+					}}
 				/>
 
 				<hr className="my-4" />

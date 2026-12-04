@@ -27,6 +27,8 @@ const LABELS: Record<string, string> = {
 	dailyCloneTimezone: 'Daily clone timezone',
 	dailyClonePastDays: 'Days to keep generated (past)',
 	dailyCloneAheadDays: 'Days to pre-generate (ahead)',
+	dailyCloneWeekdays: 'Generation weekdays',
+	mediaFolderPath: 'Clips watchfolder override',
 	scriptCps: 'Script reading speed (CPS)',
 	iluDurationMode: 'AUTO take after duration (site default)',
 	durationMode: 'AUTO take after duration',

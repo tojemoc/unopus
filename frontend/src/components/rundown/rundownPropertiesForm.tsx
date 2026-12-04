@@ -210,6 +210,34 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 					)}
 				/>
 
+
+				{!liveRundown.isTemplate && !liveRundown.idempotencyKey && (
+					<form.Field
+						name="mediaFolderPath"
+						children={(field) => (
+							<>
+								<Form.Group className="mb-3">
+									<Form.Label htmlFor={field.name}>Clips watchfolder override:</Form.Label>
+									<Form.Control
+										name={field.name}
+										type="text"
+										placeholder="Default: broadcast date folder"
+										value={typeof field.state.value === 'string' ? field.state.value : ''}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value || null)}
+									/>
+									<Form.Text className="text-muted">
+										Relative to the ingest media root (for example{' '}
+										<code>26_PROJEKTY/016_Spravy_360s/0915</code>). Leave empty for the
+										broadcast-date folder. Generated rundowns always use their date folder.
+									</Form.Text>
+								</Form.Group>
+								<FieldInfo field={field} />
+							</>
+						)}
+					/>
+				)}
+
 				{metadataFields?.map((fieldInfo) => {
 					return (
 						<form.Field
