@@ -393,7 +393,13 @@ export function PartTypeIcon({ partType, size = 12, className }: IconProps & { p
 	if (id.includes('sport')) return <IconSport size={size} className={className} />
 	if (id.includes('ilu') || id.includes('vt') || id.includes('clip') || id.includes('package'))
 		return <IconClip size={size} className={className} />
-	if (id.includes('intro') || id.includes('headline') || id.includes('zaver') || id.includes('tema'))
+	if (
+		id.includes('intro') ||
+		id.includes('outro') ||
+		id.includes('headline') ||
+		id.includes('zaver') ||
+		id.includes('tema')
+	)
 		return <IconHeadline size={size} className={className} />
 	return <IconScripts size={size} className={className} />
 }

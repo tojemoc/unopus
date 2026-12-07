@@ -10,7 +10,12 @@ import { toTime } from '~/util/lib'
 import { createSelector } from '@reduxjs/toolkit'
 import { IconButton } from '../iconButton'
 import { useToasts } from '../toasts/useToasts'
-import { findTypeManifest, normalizeTypeId, toolbarManifests } from '~/util/typeManifest'
+import {
+	filterPieceManifestsForPart,
+	findTypeManifest,
+	normalizeTypeId,
+	toolbarManifests
+} from '~/util/typeManifest'
 import { clampPayloadToFieldMaxLengths } from '~/util/payloadMaxLength'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { ReadinessBadge } from './readinessBadge'
@@ -279,11 +284,7 @@ function PieceRow({
 						<ReadinessBadge state={pieceReadiness.state} tooltip={pieceReadiness.tooltip} compact />
 					) : null}
 					{editorial ? (
-						<EditorialStatusBadge
-							status={editorial.status}
-							tooltip={editorial.tooltip}
-							compact
-						/>
+						<EditorialStatusBadge status={editorial.status} tooltip={editorial.tooltip} compact />
 					) : null}
 				</span>
 			</td>
@@ -304,9 +305,7 @@ function PieceRow({
 			<td>
 				<IconButton onClick={performCopyPiece} />
 			</td>
-			<td className="piece-start">
-				{typeof piece.start === 'number' ? toTime(piece.start) : ''}
-			</td>
+			<td className="piece-start">{typeof piece.start === 'number' ? toTime(piece.start) : ''}</td>
 			<td className="piece-duration" title="On-air duration">
 				{formatPieceOnAirDuration(piece, effectivePartDuration)}
 				{piece.pieceType === 'wipe' ? (
@@ -333,43 +332,27 @@ function NewPieceButtons({ part, existingPieces }: { part: Part; existingPieces:
 	const toasts = useToasts()
 
 	const typeManifests = useAppSelector((state) => state.typeManifests.manifests)
-	const pieceManifests = toolbarManifests(typeManifests, TypeManifestEntity.Piece)
+	const pieceManifests = filterPieceManifestsForPart(
+		typeManifests,
+		part.partType,
+		toolbarManifests(typeManifests, TypeManifestEntity.Piece)
+	)
 	const partManifest = findTypeManifest(typeManifests, part.partType, TypeManifestEntity.Part)
 
 	const addablePieceTypes = useMemo(() => {
 		const existingPieceTypes = new Set(
-			existingPieces.map((p) => normalizeTypeId(typeManifests, p.pieceType, TypeManifestEntity.Piece))
+			existingPieces.map((p) =>
+				normalizeTypeId(typeManifests, p.pieceType, TypeManifestEntity.Piece)
+			)
 		)
 
-		if (part.fromPreset && partManifest?.defaultPieces?.length) {
-			const presetTypes = new Set(
-				partManifest.defaultPieces
-					.filter((t) => !t.optional)
-					.map((t) => normalizeTypeId(typeManifests, t.pieceType, TypeManifestEntity.Piece))
-			)
-			const optionalTypes = partManifest.defaultPieces
-				.filter(
-					(t) =>
-						t.optional &&
-						!existingPieceTypes.has(normalizeTypeId(typeManifests, t.pieceType, TypeManifestEntity.Piece))
-				)
-				.map((t) => normalizeTypeId(typeManifests, t.pieceType, TypeManifestEntity.Piece))
-
-			const extras = pieceManifests
-				.filter(
-					(m) =>
-						!presetTypes.has(m.id) &&
-						!existingPieceTypes.has(normalizeTypeId(typeManifests, m.id, TypeManifestEntity.Piece))
-				)
-				.map((m) => m.id)
-
-			return [...new Set([...optionalTypes, ...extras])]
-		}
-
 		return pieceManifests
-			.filter((m) => !existingPieceTypes.has(normalizeTypeId(typeManifests, m.id, TypeManifestEntity.Piece)))
+			.filter(
+				(m) =>
+					!existingPieceTypes.has(normalizeTypeId(typeManifests, m.id, TypeManifestEntity.Piece))
+			)
 			.map((m) => m.id)
-	}, [part.fromPreset, partManifest, pieceManifests, existingPieces, typeManifests])
+	}, [pieceManifests, existingPieces, typeManifests])
 
 	if (!addablePieceTypes.length) return null
 
@@ -379,7 +362,8 @@ function NewPieceButtons({ part, existingPieces }: { part: Part; existingPieces:
 		const defaultPayload =
 			partManifest?.defaultPieces?.find(
 				(t) =>
-					normalizeTypeId(typeManifests, t.pieceType, TypeManifestEntity.Piece) === resolvedPieceType
+					normalizeTypeId(typeManifests, t.pieceType, TypeManifestEntity.Piece) ===
+					resolvedPieceType
 			)?.payload ?? {}
 		const payload = clampPayloadToFieldMaxLengths(manifest?.payload, defaultPayload)
 

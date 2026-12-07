@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Button, Form, InputGroup, Spinner } from 'react-bootstrap'
-import {
-	ensureRundownMediaFolder,
-	fetchAppConfig,
-	fetchMediaDurationSeconds,
-	fetchRundownMedia
-} from '~/lib/mediaApi'
+import { Button, Form, InputGroup } from 'react-bootstrap'
+import { fetchMediaDurationSeconds, fetchRundownMedia } from '~/lib/mediaApi'
 import type { MediaFileEntry } from '~backend/background/interfaces'
 import {
 	findNearDuplicateMediaNames,
 	formatSecondsClock,
-	formatSecondsPrecise,
 	roundDurationSecondsForDisplay
 } from '~/util/pieceDuration'
 
@@ -56,45 +50,17 @@ export function MediaPickerField({
 	onDurationProbe?: (durationSeconds: number) => void
 }) {
 	const [files, setFiles] = useState<MediaFileEntry[]>([])
-	const [folderPath, setFolderPath] = useState<string | null>(null)
-	const [absoluteFolderPath, setAbsoluteFolderPath] = useState<string | null>(null)
 	const [folderExists, setFolderExists] = useState(true)
 	const [initialLoading, setInitialLoading] = useState(true)
-	const [creatingFolder, setCreatingFolder] = useState(false)
 	const [error, setError] = useState<string | null>(null)
-	const [ingestMediaRoot, setIngestMediaRoot] = useState<string | null>(null)
 	const [probing, setProbing] = useState(false)
-	const [lastProbeSeconds, setLastProbeSeconds] = useState<number | undefined>(undefined)
 	const requestIdRef = useRef(0)
 	const durationRequestIdRef = useRef(0)
 	const datalistId = useId()
 
-	useEffect(() => {
-		let cancelled = false
-		fetchAppConfig()
-			.then((config) => {
-				if (!cancelled) {
-					setIngestMediaRoot(config.ingestMediaRoot)
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setIngestMediaRoot(null)
-				}
-			})
-		return () => {
-			cancelled = true
-		}
-	}, [])
-
 	const applyListing = useCallback((listing: Awaited<ReturnType<typeof fetchRundownMedia>>) => {
 		setFiles(listing.files)
-		setFolderPath(listing.folderPath)
-		setAbsoluteFolderPath(listing.absoluteFolderPath)
 		setFolderExists(listing.folderExists)
-		if (listing.ingestMediaRoot) {
-			setIngestMediaRoot(listing.ingestMediaRoot)
-		}
 	}, [])
 
 	const loadMedia = useCallback(
@@ -158,7 +124,6 @@ export function MediaPickerField({
 				const seconds = await fetchMediaDurationSeconds(mediaPath)
 				if (requestId !== durationRequestIdRef.current) return
 				if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
-					setLastProbeSeconds(seconds)
 					onDurationProbe(seconds)
 				}
 			} catch {
@@ -176,7 +141,6 @@ export function MediaPickerField({
 			}
 			const requestId = ++durationRequestIdRef.current
 			if (!mediaPath.trim()) {
-				setLastProbeSeconds(undefined)
 				setProbing(false)
 				onDurationClear?.()
 				return
@@ -184,7 +148,12 @@ export function MediaPickerField({
 
 			// Always re-run ffprobe on explicit picks so Source length updates visibly
 			// (listing cache can be stale after a file replace).
-			if (!forceProbe && typeof _knownSeconds === 'number' && Number.isFinite(_knownSeconds) && _knownSeconds > 0) {
+			if (
+				!forceProbe &&
+				typeof _knownSeconds === 'number' &&
+				Number.isFinite(_knownSeconds) &&
+				_knownSeconds > 0
+			) {
 				// Kept for blur-without-change paths that only need a soft fill.
 			}
 
@@ -195,17 +164,14 @@ export function MediaPickerField({
 					return
 				}
 				if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
-					setLastProbeSeconds(seconds)
 					onDurationSeconds?.(seconds)
 				} else {
-					setLastProbeSeconds(undefined)
 					onDurationClear?.()
 				}
 			} catch {
 				if (requestId !== durationRequestIdRef.current) {
 					return
 				}
-				setLastProbeSeconds(undefined)
 				onDurationClear?.()
 			} finally {
 				if (requestId === durationRequestIdRef.current) {
@@ -220,7 +186,6 @@ export function MediaPickerField({
 		(nextPath: string, knownSeconds?: number, probeNow = false) => {
 			durationRequestIdRef.current += 1
 			setProbing(false)
-			setLastProbeSeconds(undefined)
 			onDurationClear?.()
 			onChange(nextPath)
 			if (probeNow) {
@@ -231,24 +196,6 @@ export function MediaPickerField({
 		},
 		[emitDurationForPath, onChange, onDurationClear]
 	)
-
-	const handleCreateFolder = useCallback(async () => {
-		setCreatingFolder(true)
-		setError(null)
-		try {
-			const listing = await ensureRundownMediaFolder(rundownId, subdir)
-			applyListing(listing)
-		} catch (e) {
-			setError((e as Error).message)
-		} finally {
-			setCreatingFolder(false)
-		}
-	}, [applyListing, rundownId, subdir])
-
-	const logicalFolderPath = folderPath ?? subdir
-	const absolutePath =
-		absoluteFolderPath ??
-		(ingestMediaRoot ? `${ingestMediaRoot.replace(/[/\\]+$/, '')}/${logicalFolderPath}` : null)
 
 	const nearDuplicates =
 		value && value.trim()
@@ -285,11 +232,7 @@ export function MediaPickerField({
 			</InputGroup>
 			<datalist id={datalistId}>
 				{files.map((file) => (
-					<option
-						key={file.path}
-						value={file.path}
-						label={formatMediaOptionLabel(file)}
-					>
+					<option key={file.path} value={file.path} label={formatMediaOptionLabel(file)}>
 						{formatMediaOptionLabel(file)}
 					</option>
 				))}
@@ -313,22 +256,8 @@ export function MediaPickerField({
 					))}
 				</Form.Select>
 			)}
-			{onDurationSeconds ? (
-				<Form.Text className="d-block mt-1">
-					{probing ? (
-						<span className="text-primary">
-							<Spinner animation="border" size="sm" className="me-1" />
-							Probing media duration…
-						</span>
-					) : typeof lastProbeSeconds === 'number' ? (
-						<span className="text-success">
-							Source length: {formatSecondsClock(roundDurationSecondsForDisplay(lastProbeSeconds))}{' '}
-							({formatSecondsPrecise(roundDurationSecondsForDisplay(lastProbeSeconds))})
-						</span>
-					) : value?.trim() ? (
-						<span className="text-muted">Pick a clip to measure Source length</span>
-					) : null}
-				</Form.Text>
+			{onDurationSeconds && probing ? (
+				<Form.Text className="d-block mt-1 text-muted">Measuring clip duration…</Form.Text>
 			) : null}
 			{nearDuplicates.length > 0 ? (
 				<Form.Text className="text-warning d-block mt-1">
@@ -337,56 +266,16 @@ export function MediaPickerField({
 				</Form.Text>
 			) : null}
 			{error && (
-				<Form.Text className="text-warning d-block">
-					Could not list media: {error}
-				</Form.Text>
+				<Form.Text className="text-warning d-block">Could not list media: {error}</Form.Text>
 			)}
 			{!initialLoading && !error && !folderExists && (
-				<>
-					<Form.Text className="text-muted d-block">
-						Scan folder not found
-						{absolutePath ? (
-							<>
-								:{' '}
-								<code className="user-select-all">{absolutePath}</code>
-							</>
-						) : (
-							<>
-								{' '}
-								at <code>{logicalFolderPath}</code>
-							</>
-						)}
-						. Paths are relative to the ingest root (same tree Sofie Package Manager uses). You can
-						still type a path above.
-					</Form.Text>
-					<Button
-						type="button"
-						variant="outline-primary"
-						size="sm"
-						className="mt-1"
-						disabled={creatingFolder}
-						onClick={() => void handleCreateFolder()}
-					>
-						{creatingFolder ? 'Creating…' : 'Create scan folder'}
-					</Button>
-				</>
+				<Form.Text className="text-muted d-block">
+					Scan folder missing — create it in the rundown settings, or type a path above.
+				</Form.Text>
 			)}
 			{!initialLoading && !error && folderExists && files.length === 0 && (
 				<Form.Text className="text-muted d-block">
-					No files in <code className="user-select-all">{absolutePath ?? logicalFolderPath}</code>{' '}
-					yet — type a path relative to the ingest/Caspar media root, or drop files into that
-					folder.
-				</Form.Text>
-			)}
-			{ingestMediaRoot && (
-				<Form.Text className="text-muted d-block">
-					Ingest root: <code className="user-select-all">{ingestMediaRoot}</code>
-					{folderExists && absolutePath ? (
-						<>
-							{' '}
-							· scan: <code className="user-select-all">{absolutePath}</code>
-						</>
-					) : null}
+					No scanned files yet — type a path or add files to the scan folder.
 				</Form.Text>
 			)}
 		</>

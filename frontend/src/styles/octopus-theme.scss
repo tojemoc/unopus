@@ -58,7 +58,6 @@
 	flex: 1 1 auto;
 }
 
-
 .rundown-settings-drawer {
 	position: absolute;
 	top: 0;
@@ -309,6 +308,12 @@
 	text-transform: none;
 	letter-spacing: 0.01em;
 	font-weight: 650;
+}
+
+.story-table > .segment-create {
+	padding: 0.3rem 0.55rem;
+	border-bottom: 1px solid var(--re-border);
+	background: var(--re-surface-inset);
 }
 
 .segment-create--hero {
@@ -731,7 +736,7 @@
 .gfx-preview-frame {
 	position: relative;
 	width: 100%;
-	max-width: 42rem;
+	max-width: 28rem;
 	aspect-ratio: 16 / 9;
 	background: var(--re-preview-bg);
 	border: 1px solid var(--re-border);
@@ -747,9 +752,9 @@
 
 .clip-preview-frame {
 	position: relative;
-	width: min(100%, 28rem);
+	width: 100%;
+	max-width: 28rem;
 	aspect-ratio: 16 / 9;
-	max-height: min(35vh, 14rem);
 	background: var(--re-preview-bg);
 	border: 1px solid var(--re-border);
 	border-radius: var(--re-radius-md);
@@ -801,13 +806,42 @@
 }
 
 .clip-preview {
-	flex: 0 0 auto;
+	flex: 1 1 20rem;
+	min-width: min(100%, 20rem);
+	max-width: 100%;
 }
 
-.piece-properties-form__header h2 {
+.piece-properties-form__header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.6rem;
+	flex-wrap: wrap;
+}
+
+.piece-properties-form__title {
+	min-width: min(100%, 10rem);
+	flex: 1 1 auto;
+}
+
+.piece-properties-form__title h2 {
 	font-size: 0.95rem;
 	font-weight: 700;
-	margin-bottom: 0.15rem;
+	margin: 0;
+}
+
+.properties-form-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.4rem;
+	flex-wrap: wrap;
+
+	.btn {
+		font-size: 0.72rem;
+		padding: 0.2rem 0.55rem;
+		border-radius: var(--re-radius-sm);
+	}
 }
 
 .piece-properties-form__timing,

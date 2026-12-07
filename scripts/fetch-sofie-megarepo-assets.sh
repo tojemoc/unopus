@@ -21,7 +21,7 @@ DEST="$(cd "$DEST" && pwd)"
 # (smoke rundown synced with Export rundown.json).
 # Bump SHA + checksums together.
 # Reject mutable overrides (main, tags, short SHAs). Only a full 40-char commit SHA is allowed.
-PINNED_SOFIE_ASSETS_REF="02258259ad1a5a45630f9a7eb4cc0e8a000ff0d7"
+PINNED_SOFIE_ASSETS_REF="51d2882f133052219436d8d8ee3e036439930adb"
 SOFIE_ASSETS_REF="${SOFIE_ASSETS_REF:-$PINNED_SOFIE_ASSETS_REF}"
 if [[ ! "$SOFIE_ASSETS_REF" =~ ^[0-9a-f]{40}$ ]]; then
 	echo "SOFIE_ASSETS_REF must be a full 40-char lowercase commit SHA (got: ${SOFIE_ASSETS_REF})" >&2
@@ -31,10 +31,10 @@ BASE="https://raw.githubusercontent.com/tojemoc/sofie/${SOFIE_ASSETS_REF}/assets
 
 # filename → expected sha256 (of the pinned commit's assets/)
 declare -A EXPECTED_SHA256=(
-	[spravy-v3-smoke-rundown.json]=7111d62747aa18333cf90c92720ab8999740ac8150e2261a03a80cd76a35c859
-	[sofie-rundown-editor-piece-types.json]=44d3eadfdf3d149605e188374d4ba7021ceebb32c0b7f215965162133b295b2f
-	[sofie-rundown-editor-part-types.json]=cca3fd7677c0c2906dc98503e2fa4d12651428e5c4218054a1c41e56955d78e8
-	[sofie-rundown-editor-segment-types.json]=56f68da340a1029f4c31a1f69b6594e5d440f1e7223528cd2ce9dbaa8c1aaf7b
+	[spravy-v3-smoke-rundown.json]=79663a27a28b6248ea06b885b417a50214a2a05ebb2c8b6b3d3d99c695f09229
+	[sofie-rundown-editor-piece-types.json]=1e0ebba53b9576d297a972710a1fff3cdd2101b58895589fdad75a8425b1b168
+	[sofie-rundown-editor-part-types.json]=ee5ec2ca075b6563afe3b3d21ae075451b558f73ad2628a28c3ff58c4c4b34fd
+	[sofie-rundown-editor-segment-types.json]=e381dcb5d533822ad72bac656d21b6ad07e3ac5a32159d2499e435ecf7def7ee
 )
 
 FILES=(

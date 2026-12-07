@@ -31,6 +31,25 @@ describe('mutatePieceForExport', () => {
 		assert.equal(exported.objectType, 'headline')
 	})
 
+	it('strips retired headline source and bypass controls from export', () => {
+		const exported = mutatePieceForExport(
+			makePiece({
+				pieceType: 'headline',
+				payload: {
+					iluFile: 'clips/headline.mov',
+					iluPrerendered: false,
+					bypass: false,
+					sourceEnabled: true,
+					source: 'TASR'
+				}
+			})
+		)
+
+		for (const key of ['iluPrerendered', 'bypass', 'sourceEnabled', 'source']) {
+			assert.equal(key in exported.attributes, false)
+		}
+	})
+
 	it('exports GFX pieces on the timeline at 0 when start is omitted', () => {
 		const exported = mutatePieceForExport(
 			makePiece({

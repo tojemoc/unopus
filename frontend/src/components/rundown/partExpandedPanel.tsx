@@ -11,7 +11,12 @@ import { ScriptPieceFlow } from './scriptPieceFlow'
 import { PiecePropertiesForm } from './piecePropertiesForm'
 import { ClockDurationInput } from './clockDurationInput'
 import { DeletePartButton } from './deletePartButton'
-import { findTypeManifest, toolbarGroupedManifests, toolbarManifests } from '~/util/typeManifest'
+import {
+	filterPieceManifestsForPart,
+	findTypeManifest,
+	toolbarGroupedManifests,
+	toolbarManifests
+} from '~/util/typeManifest'
 import { resolveEffectiveScriptCps } from '~/util/scriptReadingTime'
 import { usePresenceFocus } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
@@ -21,9 +26,9 @@ import { elementByDataId, preserveViewportPosition } from '~/util/stableScroll'
 
 const L3D_VARIANT_LABELS: Record<string, string> = {
 	'l3d-headline': 'Headline',
-	'l3d-mod': 'Moderator',
-	'l3d-syn': 'Synchron',
-	'l3d-tema': 'Tema',
+	'l3d-mod': 'Moderátor',
+	'l3d-syn': 'Synchrón',
+	'l3d-tema': 'Téma',
 	'l3d-sjv': 'SJV',
 	'l3d-sport': 'SPORT',
 	'l3d-odporucanie': 'Odporúčanie'
@@ -43,9 +48,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 	const allPieces = useAppSelector((s) => s.pieces.pieces)
 	const pieces = useMemo(
 		() =>
-			allPieces
-				.filter((p) => p.partId === part.id)
-				.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
+			allPieces.filter((p) => p.partId === part.id).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
 		[allPieces, part.id]
 	)
 	const manifests = useAppSelector((s) => s.typeManifests.manifests)
@@ -56,7 +59,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 
 	const [name, setName] = useState(livePart.name)
 	const [script, setScript] = useState(livePart.script ?? '')
-	const [float, setFloat] = useState(livePart.float)
 	const [skip, setSkip] = useState(Boolean(livePart.skip))
 	const [editorChecked, setEditorChecked] = useState(Boolean(livePart.editorChecked))
 	const [duration, setDuration] = useState<number | null | undefined>(livePart.duration)
@@ -78,7 +80,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 	useEffect(() => {
 		setName(livePart.name)
 		setScript(livePart.script ?? '')
-		setFloat(livePart.float)
 		setSkip(Boolean(livePart.skip))
 		setEditorChecked(Boolean(livePart.editorChecked))
 		durationRef.current = livePart.duration
@@ -90,7 +91,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		[pieces, expandedPieceId]
 	)
 
-
 	const selectPiece = (pieceId: string | null) => {
 		const anchorId = pieceId ?? expandedPieceId
 		preserveViewportPosition(anchorId ? elementByDataId('piece-chip', anchorId) : null, () =>
@@ -98,8 +98,17 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		)
 	}
 
-	const addableTypes = toolbarManifests(manifests, TypeManifestEntity.Piece)
-	const l3dVariants = toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d')
+	const partManifest = findTypeManifest(manifests, livePart.partType, TypeManifestEntity.Part)
+	const addableTypes = filterPieceManifestsForPart(
+		manifests,
+		livePart.partType,
+		toolbarManifests(manifests, TypeManifestEntity.Piece)
+	)
+	const l3dVariants = filterPieceManifestsForPart(
+		manifests,
+		livePart.partType,
+		toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d')
+	)
 
 	const savePart = async () => {
 		if (readOnly) return
@@ -111,7 +120,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 						...livePart,
 						name,
 						script,
-						float,
 						skip,
 						editorChecked,
 						duration: durationRef.current
@@ -154,6 +162,12 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		const offset = 0
 		const startSeconds = 0
 		try {
+			const defaultPayload =
+				partManifest?.defaultPieces?.find(
+					(template) =>
+						findTypeManifest(manifests, template.pieceType, TypeManifestEntity.Piece)?.id ===
+						pieceType
+				)?.payload ?? {}
 			const created = await dispatch(
 				addNewPiece({
 					playlistId: livePart.playlistId,
@@ -161,9 +175,8 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 					segmentId: livePart.segmentId,
 					partId: livePart.id,
 					pieceType,
-					name:
-						findTypeManifest(manifests, pieceType, TypeManifestEntity.Piece)?.name ?? pieceType,
-					payload: { scriptOffset: offset }
+					name: findTypeManifest(manifests, pieceType, TypeManifestEntity.Piece)?.name ?? pieceType,
+					payload: { ...defaultPayload, scriptOffset: offset }
 				})
 			).unwrap()
 			await dispatch(
@@ -219,14 +232,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 					aria-label="Story title"
 				/>
 				<div className="part-expanded-panel__toggles">
-					<Form.Check
-						type="switch"
-						id={`float-${livePart.id}`}
-						label="Floated"
-						checked={float}
-						disabled={readOnly}
-						onChange={(e) => setFloat(e.target.checked)}
-					/>
 					<Form.Check
 						type="switch"
 						id={`skip-${livePart.id}`}

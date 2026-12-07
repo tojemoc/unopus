@@ -1,9 +1,9 @@
-import type { TypeManifest, TypeManifestEntity } from '~backend/background/interfaces'
+import type { TypeManifest } from '~backend/background/interfaces'
 
 export function findTypeManifest(
 	manifests: TypeManifest[] | null | undefined,
 	typeId: string | undefined,
-	entityType?: TypeManifestEntity
+	entityType?: string
 ): TypeManifest | undefined {
 	if (!manifests || !typeId) return undefined
 
@@ -23,14 +23,14 @@ export function findTypeManifest(
 export function normalizeTypeId(
 	manifests: TypeManifest[] | null | undefined,
 	typeId: string,
-	entityType?: TypeManifestEntity
+	entityType?: string
 ): string {
 	return findTypeManifest(manifests, typeId, entityType)?.id ?? typeId.toLowerCase()
 }
 
 export function toolbarManifests(
 	manifests: TypeManifest[] | null | undefined,
-	entityType: TypeManifestEntity,
+	entityType: string
 ): TypeManifest[] {
 	return (
 		manifests
@@ -46,12 +46,42 @@ export function toolbarManifests(
 /** Piece types collapsed into one toolbar control (e.g. L3D variants). */
 export function toolbarGroupedManifests(
 	manifests: TypeManifest[] | null | undefined,
-	entityType: TypeManifestEntity,
-	groupId: string,
+	entityType: string,
+	groupId: string
 ): TypeManifest[] {
 	return (
 		manifests
 			?.filter((m) => m.entityType === entityType)
 			.filter((m) => m.toolbarGroup === groupId) ?? []
+	)
+}
+
+/**
+ * Piece types editorially valid for a part type. The megarepo manifests use
+ * non-optional defaultPieces for preset seeds and optional ones for pieces the
+ * operator may add later; together they are the part's allow-list.
+ */
+export function allowedPieceTypeIdsForPart(
+	manifests: TypeManifest[] | null | undefined,
+	partType: string | undefined
+): Set<string> | null {
+	const partManifest = findTypeManifest(manifests, partType, 'part')
+	if (!partManifest?.defaultPieces?.length) return null
+
+	return new Set(
+		partManifest.defaultPieces.map((piece) => normalizeTypeId(manifests, piece.pieceType, 'piece'))
+	)
+}
+
+export function filterPieceManifestsForPart(
+	manifests: TypeManifest[] | null | undefined,
+	partType: string | undefined,
+	pieceManifests: TypeManifest[]
+): TypeManifest[] {
+	const allowed = allowedPieceTypeIdsForPart(manifests, partType)
+	if (!allowed) return pieceManifests
+
+	return pieceManifests.filter((manifest) =>
+		allowed.has(normalizeTypeId(manifests, manifest.id, 'piece'))
 	)
 }
