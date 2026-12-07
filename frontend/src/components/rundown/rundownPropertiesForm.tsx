@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useForm } from '@tanstack/react-form'
-import { Button, ButtonGroup, Form } from 'react-bootstrap'
+import { Button, Form } from 'react-bootstrap'
 import type { Rundown, SerializedRundown } from '~backend/background/interfaces'
 import { CustomDateTimePicker, FieldInfo } from '../form'
 import { updateRundown } from '~/store/rundowns'
@@ -10,6 +11,7 @@ import { sanitizeRundownFilename, serializedRundownToCsv } from '~/util/rundownT
 import { DeleteRundownButton } from './deleteRundownButton'
 import { ReprobeClipLengthsButton } from './reprobeClipLengthsButton'
 import { useToasts } from '../toasts/useToasts'
+import { ensureRundownMediaFolder } from '~/lib/mediaApi'
 
 export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 	const dispatch = useAppDispatch()
@@ -32,9 +34,7 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 		defaultValues: liveRundown,
 		onSubmit: async (values) => {
 			try {
-				const updatedRundown = await dispatch(
-					updateRundown({ rundown: values.value })
-				).unwrap()
+				const updatedRundown = await dispatch(updateRundown({ rundown: values.value })).unwrap()
 				if (!updatedRundown || typeof updatedRundown !== 'object' || !updatedRundown.id) {
 					throw new Error('Update was rejected by the server')
 				}
@@ -133,6 +133,29 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 					form.handleSubmit()
 				}}
 			>
+				<form.Subscribe
+					selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
+					children={([canSubmit, isSubmitting, isPristine]) => (
+						<div className="properties-form-actions mb-3">
+							<DeleteRundownButton
+								rundownId={rundown.id}
+								rundownName={rundown.name}
+								disabled={isSubmitting}
+							/>
+							<Button
+								type="reset"
+								onClick={() => form.reset()}
+								variant="secondary"
+								disabled={isSubmitting || isPristine}
+							>
+								Discard
+							</Button>
+							<Button type="submit" disabled={!canSubmit || isPristine} variant="primary">
+								{isSubmitting ? '...' : 'Save'}
+							</Button>
+						</div>
+					)}
+				/>
 				<form.Field
 					name="name"
 					children={(field) => (
@@ -210,7 +233,6 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 					)}
 				/>
 
-
 				{!liveRundown.isTemplate && !liveRundown.idempotencyKey && (
 					<form.Field
 						name="mediaFolderPath"
@@ -237,6 +259,16 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 						)}
 					/>
 				)}
+
+				<Form.Group className="mb-3">
+					<Form.Label>Scan folder:</Form.Label>
+					<div>
+						<CreateScanFolderButton rundownId={liveRundown.id} />
+					</div>
+					<Form.Text className="text-muted">
+						Creates the clips scan folder for the saved watchfolder.
+					</Form.Text>
+				</Form.Group>
 
 				{metadataFields?.map((fieldInfo) => {
 					return (
@@ -286,43 +318,52 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 					)
 				})}
 
-				<form.Subscribe
-					selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
-					children={([canSubmit, isSubmitting, isPristine]) => (
-						<div className="d-flex justify-content-between">
-							<DeleteRundownButton
-								rundownId={rundown.id}
-								rundownName={rundown.name}
-								disabled={!canSubmit}
-							/>
-
-							<div>
-								<Button onClick={exportRundown} variant="secondary" className="me-2">
-									Export JSON
-								</Button>
-								<Button onClick={exportRundownCsv} variant="secondary" className="me-2">
-									Export CSV
-								</Button>
-								<ReprobeClipLengthsButton rundownId={liveRundown.id} />
-
-								<ButtonGroup>
-									<Button
-										type="reset"
-										onClick={() => form.reset()}
-										variant="secondary"
-										disabled={isSubmitting || isPristine}
-									>
-										Discard
-									</Button>
-									<Button type="submit" disabled={!canSubmit || isPristine} variant="primary">
-										{isSubmitting ? '...' : 'Save'}
-									</Button>
-								</ButtonGroup>
-							</div>
-						</div>
-					)}
-				/>
+				<div className="d-flex justify-content-end gap-2 flex-wrap">
+					<Button onClick={exportRundown} variant="secondary">
+						Export JSON
+					</Button>
+					<Button onClick={exportRundownCsv} variant="secondary">
+						Export CSV
+					</Button>
+					<ReprobeClipLengthsButton rundownId={liveRundown.id} />
+				</div>
 			</Form>
 		</div>
+	)
+}
+
+function CreateScanFolderButton({ rundownId }: { rundownId: string }) {
+	const toasts = useToasts()
+	const [creating, setCreating] = useState(false)
+
+	const createFolder = async () => {
+		setCreating(true)
+		try {
+			await ensureRundownMediaFolder(rundownId, 'clips')
+			toasts.show({
+				headerContent: 'Scan folder',
+				bodyContent: 'The clips scan folder is ready.'
+			})
+		} catch (e) {
+			console.error(e)
+			toasts.show({
+				headerContent: 'Scan folder',
+				bodyContent: e instanceof Error ? e.message : 'Could not create the scan folder'
+			})
+		} finally {
+			setCreating(false)
+		}
+	}
+
+	return (
+		<Button
+			type="button"
+			variant="outline-secondary"
+			size="sm"
+			disabled={creating}
+			onClick={() => void createFolder()}
+		>
+			{creating ? 'Creating…' : 'Create scan folder'}
+		</Button>
 	)
 }

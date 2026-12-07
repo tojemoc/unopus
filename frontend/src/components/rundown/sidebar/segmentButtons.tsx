@@ -1,12 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
 import { type Dispatch, type SetStateAction } from 'react'
 import { Stack } from 'react-bootstrap'
-import { IconImport, IconPlus, IconSegment } from '~/components/icons/broadcastIcons'
+import { IconImport, IconPlus } from '~/components/icons/broadcastIcons'
 import { useToasts } from '~/components/toasts/useToasts'
-import { useAppDispatch, useAppSelector } from '~/store/app'
+import { useAppDispatch } from '~/store/app'
 import { addNewSegment } from '~/store/segments'
-import { toolbarManifests } from '~/util/typeManifest'
-import { TypeManifestEntity } from '~backend/background/interfaces'
 
 export function SegmentButtons({
 	rundownId,
@@ -28,26 +26,16 @@ export function SegmentButtons({
 	const navigate = useNavigate()
 	const toasts = useToasts()
 
-	const segmentTypeManifests = useAppSelector((state) =>
-		toolbarManifests(state.typeManifests.manifests, TypeManifestEntity.Segment)
-	)
-
-	const handleAddSegment = (opts: {
-		segmentType: string
-		name: string
-		materializePreset: boolean
-	}) => {
+	const handleAddSegment = () => {
 		dispatch(
 			addNewSegment({
 				rundownId,
 				playlistId,
 				rank,
-				segmentType: opts.segmentType,
-				name: opts.name,
-				materializePreset: opts.materializePreset,
-				payload: opts.segmentType
-					? { type: opts.segmentType, name: opts.name }
-					: { name: opts.name }
+				segmentType: '',
+				name: `Segment ${rank + 1}`,
+				materializePreset: false,
+				payload: { name: `Segment ${rank + 1}` }
 			})
 		)
 			.unwrap()
@@ -70,9 +58,7 @@ export function SegmentButtons({
 			{hero ? (
 				<div className="segment-create__intro">
 					<h2 className="segment-create__title">Start this rundown</h2>
-					<p className="segment-create__subtitle">
-						Add a segment type, or create a blank segment and fill it in.
-					</p>
+					<p className="segment-create__subtitle">Create a blank segment and fill it in.</p>
 				</div>
 			) : null}
 			<Stack
@@ -84,47 +70,13 @@ export function SegmentButtons({
 					className="segment-button add-button empty-segment-button"
 					type="button"
 					title="Create an empty segment with no preset parts"
-					onClick={() =>
-						handleAddSegment({
-							segmentType: '',
-							name: `Segment ${rank + 1}`,
-							materializePreset: false
-						})
-					}
+					onClick={handleAddSegment}
 				>
 					<span className="preset-button__icon" aria-hidden>
 						<IconPlus size={hero ? 16 : 13} />
 					</span>
 					Empty segment
 				</button>
-				{segmentTypeManifests.map((manifest) => (
-					<button
-						key={manifest.id}
-						className="segment-button preset-button"
-						type="button"
-						style={
-							hero
-								? {
-										borderColor: manifest.colour,
-										backgroundColor: manifest.colour,
-										color: 'var(--re-text-on-chip)'
-									}
-								: { borderColor: manifest.colour }
-						}
-						onClick={() =>
-							handleAddSegment({
-								segmentType: manifest.id,
-								name: manifest.buttonLabel ?? manifest.name,
-								materializePreset: true
-							})
-						}
-					>
-						<span className="preset-button__icon" aria-hidden>
-							<IconSegment size={hero ? 15 : 12} />
-						</span>
-						{manifest.buttonLabel ?? manifest.name}
-					</button>
-				))}
 				{showImport && (
 					<button
 						className="segment-button add-button import-button"

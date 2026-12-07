@@ -8,7 +8,7 @@ import type {
 } from '~backend/background/interfaces'
 import { ManifestFieldType, TypeManifestEntity } from '~backend/background/interfaces'
 import { FieldInfo } from '../form'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useAppDispatch, useAppSelector, useAppStore } from '~/store/app'
 import { removePiece, updatePiece } from '~/store/pieces'
@@ -25,7 +25,6 @@ import {
 	DEFAULT_WIPE_CUT_POINT_MS,
 	formatSecondsClock,
 	formatSecondsPrecise,
-	getPieceSourceDurationSeconds,
 	pieceInheritsPartDuration,
 	resolveWipeCutPointMs
 } from '~/util/pieceDuration'
@@ -52,7 +51,6 @@ import {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PieceFormApi = any
-
 
 function categorizePayloadFields(manifest: TypeManifest | undefined) {
 	const clip: PayloadManifest[] = []
@@ -240,9 +238,7 @@ function PayloadField({
 													role="radio"
 													aria-checked={(field.state.value || '') === option}
 													variant={
-														(field.state.value || '') === option
-															? 'primary'
-															: 'outline-secondary'
+														(field.state.value || '') === option ? 'primary' : 'outline-secondary'
 													}
 													disabled={!optionAllowed}
 													title={
@@ -334,7 +330,10 @@ function PayloadField({
 										onChange={(e) => field.handleChange(Number(e.target.value))}
 									/>
 								</div>
-								<div className="d-flex justify-content-between align-items-center gap-2" style={{ maxWidth: '22rem' }}>
+								<div
+									className="d-flex justify-content-between align-items-center gap-2"
+									style={{ maxWidth: '22rem' }}
+								>
 									<Form.Control
 										type="number"
 										min={0}
@@ -453,10 +452,7 @@ function PayloadField({
 										) {
 											form.setFieldValue('duration', durationSeconds)
 										}
-										form.setFieldValue(
-											'payload.sourceDuration',
-											Math.round(durationSeconds * 1000)
-										)
+										form.setFieldValue('payload.sourceDuration', Math.round(durationSeconds * 1000))
 										durationFromMediaRef.current = 'set'
 									}}
 								/>
@@ -549,12 +545,24 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 	const store = useAppStore()
 	const toasts = useToasts()
 
-	const manifest = useAppSelector((state) =>
+	const storedManifest = useAppSelector((state) =>
 		state.typeManifests.manifests?.find(
 			(p) => p.id === piece.pieceType && p.entityType === TypeManifestEntity.Piece
 		)
 	)
-	const parentPart = useAppSelector((state) => state.parts.parts?.find((p) => p.id === piece.partId))
+	const manifest = useMemo(() => {
+		if (piece.pieceType !== 'headline' || !storedManifest) return storedManifest
+		return {
+			...storedManifest,
+			previewTemplate: undefined,
+			payload: (storedManifest.payload ?? []).filter(
+				(field) => !['iluPrerendered', 'sourceEnabled', 'source'].includes(field.id)
+			)
+		}
+	}, [piece.pieceType, storedManifest])
+	const parentPart = useAppSelector((state) =>
+		state.parts.parts?.find((p) => p.id === piece.partId)
+	)
 	const durationFromMediaRef = useRef<'none' | 'set' | 'clear'>('none')
 
 	const { clip, headline, content, bypass, source, other } = categorizePayloadFields(manifest)
@@ -591,6 +599,12 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 			if (piece.pieceType === 'wipe') {
 				mergedPayload.cutPoint = resolveWipeCutPointMs({ payload: mergedPayload })
 			}
+			if (piece.pieceType === 'headline') {
+				delete mergedPayload.iluPrerendered
+				delete mergedPayload.bypass
+				delete mergedPayload.sourceEnabled
+				delete mergedPayload.source
+			}
 			const maxLengthViolation = findPayloadMaxLengthViolation(manifest?.payload, mergedPayload)
 			if (maxLengthViolation) {
 				toasts.show({
@@ -619,7 +633,8 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 				return
 			}
 
-			const currentPart = store.getState().parts.parts.find((p) => p.id === piece.partId) ?? parentPart
+			const currentPart =
+				store.getState().parts.parts.find((p) => p.id === piece.partId) ?? parentPart
 			const autoName = resolvePartAutoName(currentPart?.partType, piece.pieceType, mergedPayload)
 			const autoNameChanged =
 				autoName && piece.payload?.[autoName.fieldId] !== mergedPayload[autoName.fieldId]
@@ -652,9 +667,7 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 				const partDuration =
 					mediaSync === 'clear'
 						? null
-						: typeof nextDuration === 'number' &&
-							  Number.isFinite(nextDuration) &&
-							  nextDuration > 0
+						: typeof nextDuration === 'number' && Number.isFinite(nextDuration) && nextDuration > 0
 							? nextDuration
 							: null
 				const shouldSyncPart =
@@ -701,22 +714,49 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 					form.handleSubmit()
 				}}
 			>
-				<form.Subscribe
-					selector={(state) => previewPayloadSnapshotKey(manifest, state.values.payload)}
-					children={(snapshotKey) => {
-						const payloadRecord = (snapshotKey ? JSON.parse(snapshotKey) : {}) as Record<
-							string,
-							unknown
-						>
-						const displayName = resolvePieceName(manifest, payloadRecord, piece.name)
-						return (
-							<div className="piece-properties-form__header mb-3">
-								<h2 className="mb-1">{displayName}</h2>
-								<Form.Text>{manifest?.name ?? piece.pieceType}</Form.Text>
+				<div className="piece-properties-form__header mb-3">
+					<form.Subscribe
+						selector={(state) => previewPayloadSnapshotKey(manifest, state.values.payload)}
+						children={(snapshotKey) => {
+							const payloadRecord = (snapshotKey ? JSON.parse(snapshotKey) : {}) as Record<
+								string,
+								unknown
+							>
+							const displayName = resolvePieceName(manifest, payloadRecord, piece.name)
+							return (
+								<div className="piece-properties-form__title">
+									<h2 className="mb-0">{displayName}</h2>
+								</div>
+							)
+						}}
+					/>
+					<form.Subscribe
+						selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
+						children={([canSubmit, isSubmitting, isPristine]) => (
+							<div className="properties-form-actions">
+								<DeletePieceButton
+									rundownId={piece.rundownId}
+									segmentId={piece.segmentId}
+									partId={piece.partId}
+									pieceId={piece.id}
+									pieceName={piece.name}
+									disabled={isSubmitting}
+								/>
+								<Button
+									type="reset"
+									onClick={() => form.reset()}
+									variant="secondary"
+									disabled={isSubmitting || isPristine}
+								>
+									Discard
+								</Button>
+								<Button type="submit" disabled={!canSubmit || isPristine} variant="primary">
+									{isSubmitting ? '...' : 'Save'}
+								</Button>
 							</div>
-						)
-					}}
-				/>
+						)}
+					/>
+				</div>
 
 				{sourceAtTop
 					? source.map((fieldInfo) =>
@@ -822,8 +862,7 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 									field.state.value === undefined ||
 									field.state.value === null ||
 									field.state.value === 0
-								const holdUntilTake =
-									isEmpty && pieceInheritsPartDuration(piece.pieceType)
+								const holdUntilTake = isEmpty && pieceInheritsPartDuration(piece.pieceType)
 								const wipePlaceholder = formatSecondsClock(DEFAULT_WIPE_DURATION_SECONDS)
 
 								return (
@@ -902,9 +941,9 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 										}}
 									/>
 									<Form.Text muted className="small">
-										Content switches under cover at {formatSecondsPrecise(cutSeconds)}{' '}
-										(default {DEFAULT_WIPE_CUT_POINT_MS} ms). Blueprints use this for the
-										route hard-cut and keepalive — not the On air overlay length.
+										Content switches under cover at {formatSecondsPrecise(cutSeconds)} (default{' '}
+										{DEFAULT_WIPE_CUT_POINT_MS} ms). Blueprints use this for the route hard-cut and
+										keepalive — not the On air overlay length.
 									</Form.Text>
 									<FieldInfo field={field} />
 								</Form.Group>
@@ -913,164 +952,98 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 					/>
 				) : null}
 
-				<form.Subscribe
-					selector={(state) =>
-						(state.values.payload as Record<string, PayloadValue> | undefined)?.sourceDuration
-					}
-					children={(sourceDurationMs) => {
-						const sourceDurationSeconds = getPieceSourceDurationSeconds({
-							payload: { sourceDuration: sourceDurationMs }
-						})
-						if (sourceDurationSeconds === undefined) {
-							return null
-						}
-						return (
-							<Form.Group className="mb-3">
-								<Form.Label className="small mb-1">Source length (mm:ss)</Form.Label>
-								<Form.Control
-									size="sm"
-									style={{ maxWidth: '8rem' }}
-									type="text"
-									value={formatSecondsClock(sourceDurationSeconds)}
-									readOnly
-									disabled
-								/>
-								<Form.Text muted className="small">
-									From media probe (read-only) · {sourceDurationSeconds}s
-								</Form.Text>
-							</Form.Group>
-						)
-					}}
-				/>
-
-				<Row className="g-2 mb-3 piece-properties-form__editorial">
-									<Col xs={6}>
-										<form.Field
-											name="editorChecked"
-											children={(field) => (
-												<>
-													<Form.Group>
-														<Form.Check
-															type="switch"
-															id={field.name}
-															label="Checked"
-															checked={Boolean(field.state.value)}
-															onBlur={field.handleBlur}
-															onChange={(e) => field.handleChange(e.target.checked)}
-														/>
-													</Form.Group>
-													<FieldInfo field={field} />
-												</>
-											)}
-										/>
-									</Col>
-									<Col xs={6}>
-										<form.Field
-											name="skip"
-											children={(field) => (
-												<>
-													<Form.Group>
-														<Form.Check
-															type="switch"
-															id={field.name}
-															label="Skipped"
-															checked={Boolean(field.state.value)}
-															onBlur={field.handleBlur}
-															onChange={(e) => field.handleChange(e.target.checked)}
-														/>
-														<Form.Text className="text-muted small">
-															Excluded from timing and export
-														</Form.Text>
-													</Form.Group>
-													<FieldInfo field={field} />
-												</>
-											)}
-										/>
-									</Col>
-								</Row>
-
-								{((!sourceAtTop && source.length > 0) || bypass.length > 0) && (
-									<div className="piece-properties-form__source-bypass mb-2">
-										{!sourceAtTop
-											? source.map((fieldInfo) =>
-													fieldInfo.id === 'sourceEnabled' ? (
-														<SourceToggleField
-															key={fieldInfo.id}
-															form={form}
-															fieldInfo={fieldInfo}
-														/>
-													) : (
-														<PayloadField
-															key={fieldInfo.id}
-															form={form}
-															fieldInfo={fieldInfo}
-															piece={piece}
-															durationFromMediaRef={durationFromMediaRef}
-														/>
-													)
-												)
-											: null}
-										{bypass.map((fieldInfo) => (
-											<PayloadField
-												key={fieldInfo.id}
-												form={form}
-												fieldInfo={fieldInfo}
-												piece={piece}
-												durationFromMediaRef={durationFromMediaRef}
+				{piece.pieceType === 'headline' ? null : (
+					<Row className="g-2 mb-3 piece-properties-form__editorial">
+						<Col xs={6}>
+							<form.Field
+								name="editorChecked"
+								children={(field) => (
+									<>
+										<Form.Group>
+											<Form.Check
+												type="switch"
+												id={field.name}
+												label="Checked"
+												checked={Boolean(field.state.value)}
+												onBlur={field.handleBlur}
+												onChange={(e) => field.handleChange(e.target.checked)}
 											/>
-										))}
-									</div>
+										</Form.Group>
+										<FieldInfo field={field} />
+									</>
 								)}
-
-								{other.map((fieldInfo) => (
-									<PayloadField
-										key={fieldInfo.id}
-										form={form}
-										fieldInfo={fieldInfo}
-										piece={piece}
-										durationFromMediaRef={durationFromMediaRef}
-									/>
-								))}
-
-								{!manifest && (
-									<Form.Group className="mb-3">
-										<Form.Text>Piece type not found</Form.Text>
-									</Form.Group>
-								)}
-
-								<form.Subscribe
-									selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
-									children={([canSubmit, isSubmitting, isPristine]) => (
-										<div className="d-flex justify-content-between">
-											<DeletePieceButton
-												rundownId={piece.rundownId}
-												segmentId={piece.segmentId}
-												partId={piece.partId}
-												pieceId={piece.id}
-												pieceName={piece.name}
-												disabled={!canSubmit}
+							/>
+						</Col>
+						<Col xs={6}>
+							<form.Field
+								name="skip"
+								children={(field) => (
+									<>
+										<Form.Group>
+											<Form.Check
+												type="switch"
+												id={field.name}
+												label="Skipped"
+												checked={Boolean(field.state.value)}
+												onBlur={field.handleBlur}
+												onChange={(e) => field.handleChange(e.target.checked)}
 											/>
+											<Form.Text className="text-muted small">
+												Excluded from timing and export
+											</Form.Text>
+										</Form.Group>
+										<FieldInfo field={field} />
+									</>
+								)}
+							/>
+						</Col>
+					</Row>
+				)}
 
-											<ButtonGroup>
-												<Button
-													type="reset"
-													onClick={() => form.reset()}
-													variant="secondary"
-													disabled={isSubmitting || isPristine}
-												>
-													Discard
-												</Button>
-												<Button
-													type="submit"
-													disabled={!canSubmit || isPristine}
-													variant="primary"
-												>
-													{isSubmitting ? '...' : 'Save'}
-												</Button>
-											</ButtonGroup>
-										</div>
-									)}
-								/>
+				{((!sourceAtTop && source.length > 0) || bypass.length > 0) && (
+					<div className="piece-properties-form__source-bypass mb-2">
+						{!sourceAtTop
+							? source.map((fieldInfo) =>
+									fieldInfo.id === 'sourceEnabled' ? (
+										<SourceToggleField key={fieldInfo.id} form={form} fieldInfo={fieldInfo} />
+									) : (
+										<PayloadField
+											key={fieldInfo.id}
+											form={form}
+											fieldInfo={fieldInfo}
+											piece={piece}
+											durationFromMediaRef={durationFromMediaRef}
+										/>
+									)
+								)
+							: null}
+						{bypass.map((fieldInfo) => (
+							<PayloadField
+								key={fieldInfo.id}
+								form={form}
+								fieldInfo={fieldInfo}
+								piece={piece}
+								durationFromMediaRef={durationFromMediaRef}
+							/>
+						))}
+					</div>
+				)}
+
+				{other.map((fieldInfo) => (
+					<PayloadField
+						key={fieldInfo.id}
+						form={form}
+						fieldInfo={fieldInfo}
+						piece={piece}
+						durationFromMediaRef={durationFromMediaRef}
+					/>
+				))}
+
+				{!manifest && (
+					<Form.Group className="mb-3">
+						<Form.Text>Piece type not found</Form.Text>
+					</Form.Group>
+				)}
 			</Form>
 		</div>
 	)

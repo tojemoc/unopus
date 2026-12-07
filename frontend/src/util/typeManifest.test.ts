@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { toolbarGroupedManifests, toolbarManifests } from './typeManifest.js'
+import {
+	allowedPieceTypeIdsForPart,
+	filterPieceManifestsForPart,
+	toolbarGroupedManifests,
+	toolbarManifests
+} from './typeManifest.js'
 
 /** Minimal piece-shaped fixture — mirrors other frontend util tests (no backend enum import). */
 type PieceFixture = {
@@ -55,5 +60,50 @@ describe('toolbarGroupedManifests', () => {
 			(m) => m.id
 		)
 		assert.deepEqual(ids, ['l3d-tema', 'l3d-mod'])
+	})
+})
+
+describe('part piece allow-list', () => {
+	const manifests = [
+		{
+			id: 'doublebox',
+			entityType: 'part',
+			name: 'ILU',
+			shortName: 'ILU',
+			colour: '#000',
+			payload: [],
+			defaultPieces: [
+				{ pieceType: 'doublebox-ilu' },
+				{ pieceType: 'camera', optional: true },
+				{ pieceType: 'l3d-tema', optional: true }
+			]
+		},
+		piece({ id: 'doublebox-ilu' }),
+		piece({ id: 'camera' }),
+		piece({ id: 'l3d-tema', toolbarGroup: 'l3d' }),
+		piece({ id: 'weather' })
+	]
+
+	it('uses required and optional preset pieces as the part allow-list', () => {
+		const ids = allowedPieceTypeIdsForPart(manifests as never, 'doublebox')
+		assert.deepEqual([...(ids ?? [])].sort(), ['camera', 'doublebox-ilu', 'l3d-tema'])
+	})
+
+	it('filters piece buttons to the current part type', () => {
+		const allPieces = toolbarManifests(manifests as never, 'piece' as never)
+		const ids = filterPieceManifestsForPart(
+			manifests as never,
+			'doublebox',
+			allPieces as never
+		).map((m) => m.id)
+		assert.deepEqual(ids.sort(), ['camera', 'doublebox-ilu'])
+	})
+
+	it('leaves types without a part allow-list unrestricted', () => {
+		const allPieces = toolbarManifests(manifests as never, 'piece' as never)
+		assert.deepEqual(
+			filterPieceManifestsForPart(manifests as never, '', allPieces as never),
+			allPieces
+		)
 	})
 })

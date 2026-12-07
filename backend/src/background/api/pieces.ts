@@ -827,6 +827,13 @@ export function mutatePieceForExport(piece: Piece): MutatedPiece {
 		editorChecked: Boolean(piece.editorChecked)
 	}
 
+	if (piece.pieceType === 'headline') {
+		delete attributes.iluPrerendered
+		delete attributes.bypass
+		delete attributes.sourceEnabled
+		delete attributes.source
+	}
+
 	if (piece.pieceType === 'wipe') {
 		attributes.cutPoint = resolveWipeCutPointMsForExport(piece.payload)
 	}

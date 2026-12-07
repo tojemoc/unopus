@@ -41,10 +41,7 @@ export function RundownSidebar({
 	const userRole = useAppSelector((s) => s.auth.user?.role)
 	const canEdit = canEditRundown(userRole)
 	const { expandedPartId } = useScriptExpand()
-	const sortedSegments = useMemo(
-		() => [...segments].sort((a, b) => a.rank - b.rank),
-		[segments]
-	)
+	const sortedSegments = useMemo(() => [...segments].sort((a, b) => a.rank - b.rank), [segments])
 	const isEmptyRundown = sortedSegments.length === 0
 	const expandedPartSegmentId = useMemo(() => {
 		if (!expandedPartId) return null
@@ -134,6 +131,14 @@ export function RundownSidebar({
 						<StoryFilterProvider filter={storyFilter}>
 							<div className="story-table story-table--sidebar">
 								<StoryTableHeader />
+								{canEdit ? (
+									<SegmentButtons
+										rundownId={rundownId}
+										playlistId={playlistId}
+										rank={sortedSegments.length}
+										setShowImportModal={setShowImportModal}
+									/>
+								) : null}
 								<DraggableContainer
 									items={sortedSegments}
 									itemType={DragTypes.SEGMENT}
@@ -147,15 +152,6 @@ export function RundownSidebar({
 								/>
 							</div>
 						</StoryFilterProvider>
-
-						{canEdit ? (
-							<SegmentButtons
-								rundownId={rundownId}
-								playlistId={playlistId}
-								rank={sortedSegments.length}
-								setShowImportModal={setShowImportModal}
-							/>
-						) : null}
 					</>
 				)}
 

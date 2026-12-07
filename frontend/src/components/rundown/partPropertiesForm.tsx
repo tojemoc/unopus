@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form'
-import { Button, ButtonGroup, Form, Modal } from 'react-bootstrap'
+import { Button, Form, Modal } from 'react-bootstrap'
 import type { Part } from '~backend/background/interfaces'
 import { FieldInfo } from '../form'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -13,7 +13,11 @@ import { removePart, updatePart } from '~/store/parts'
 import { useToasts } from '../toasts/useToasts'
 import { ForcedAutoBadge } from '~/components/rundown/forcedAutoBadge'
 import { resolveForcedAutoNext } from '~backend/background/forcedAutoNext'
-import { formatPartOnAirDuration, resolvePartOnAirDuration, formatSecondsClock } from '~/util/pieceDuration'
+import {
+	formatPartOnAirDuration,
+	resolvePartOnAirDuration,
+	formatSecondsClock
+} from '~/util/pieceDuration'
 import { ScriptReadingCounter } from './scriptReadingCounter'
 import { ClockDurationInput } from './clockDurationInput'
 import {
@@ -30,7 +34,9 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 	const [lastEdit, setLastEdit] = useState<{ displayName: string; editedAt: number } | null>(null)
 
 	const manifests = useAppSelector((state) => state.typeManifests.manifests)
-	const livePart = useAppSelector((state) => state.parts.parts.find((p) => p.id === part.id) ?? part)
+	const livePart = useAppSelector(
+		(state) => state.parts.parts.find((p) => p.id === part.id) ?? part
+	)
 	const childPieces = useAppSelector((state) =>
 		state.pieces.pieces.filter((piece) => piece.partId === part.id)
 	)
@@ -134,8 +140,7 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 			</h2>
 			{lastEdit && (
 				<p className="text-muted small">
-					Last saved by {lastEdit.displayName} ·{' '}
-					{new Date(lastEdit.editedAt).toLocaleString()}
+					Last saved by {lastEdit.displayName} · {new Date(lastEdit.editedAt).toLocaleString()}
 				</p>
 			)}
 
@@ -146,6 +151,31 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 					form.handleSubmit()
 				}}
 			>
+				<form.Subscribe
+					selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
+					children={([canSubmit, isSubmitting, isPristine]) => (
+						<div className="properties-form-actions mb-3">
+							<DeletePartButton
+								rundownId={part.rundownId}
+								segmentId={part.segmentId}
+								partId={part.id}
+								partName={part.name}
+								disabled={isSubmitting}
+							/>
+							<Button
+								type="reset"
+								onClick={() => form.reset()}
+								variant="secondary"
+								disabled={isSubmitting || isPristine}
+							>
+								Discard
+							</Button>
+							<Button type="submit" disabled={!canSubmit || isPristine} variant="primary">
+								{savedFlash ? 'Saved ✓' : isSubmitting ? 'Saving…' : 'Save'}
+							</Button>
+						</div>
+					)}
+				/>
 				<form.Field
 					name="name"
 					children={(field) => (
@@ -158,24 +188,6 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 									value={field.state.value ?? ''}
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(e.target.value)}
-								/>
-							</Form.Group>
-							<FieldInfo field={field} />
-						</>
-					)}
-				/>
-				<form.Field
-					name="float"
-					children={(field) => (
-						<>
-							<Form.Group className="mb-3">
-								<Form.Label htmlFor={field.name}>{friendlyLabel('float')}</Form.Label>
-								<Form.Switch
-									name={field.name}
-									type="text"
-									checked={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.checked)}
 								/>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -215,7 +227,8 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 									onChange={(e) => field.handleChange(e.target.checked)}
 								/>
 								<Form.Text className="text-muted">
-									Manual editor confirmation. Can be required before on-air in Settings → Connection.
+									Manual editor confirmation. Can be required before on-air in Settings →
+									Connection.
 								</Form.Text>
 							</Form.Group>
 							<FieldInfo field={field} />
@@ -262,9 +275,7 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 					{([draftPartType, draftDurationMode, draftDuration]) => {
 						const scriptDriven = partUsesScriptDuration(
 							draftPartType,
-							durationChildPieces
-								.filter((piece) => !piece.skip)
-								.map((piece) => piece.pieceType)
+							durationChildPieces.filter((piece) => !piece.skip).map((piece) => piece.pieceType)
 						)
 						const autoCapable = partSupportsAutoNext(
 							draftPartType,
@@ -330,14 +341,10 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 															</Button>
 														) : null}
 														<Form.Text className="text-muted">
-															Same as the AUTO toggle on the story row. Off always means
-															until next take (no autoNext), even when On air is set. Site
-															default is{' '}
+															Same as the AUTO toggle on the story row. Off always means until next
+															take (no autoNext), even when On air is set. Site default is{' '}
 															{siteDurationMode === 'manual' ? 'until next take' : 'AUTO'}
-															{hasExplicitOverride
-																? ''
-																: ' (this story currently inherits it)'}
-															.
+															{hasExplicitOverride ? '' : ' (this story currently inherits it)'}.
 														</Form.Text>
 													</Form.Group>
 													<FieldInfo field={field} />
@@ -389,7 +396,9 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 													{autoCapable && draftEffectiveDurationMode === 'auto' ? (
 														<Form.Text className="text-muted">
 															AUTO: On air follows{' '}
-															{scriptDriven ? 'script reading time (CPS)' : 'the linked clip duration'}
+															{scriptDriven
+																? 'script reading time (CPS)'
+																: 'the linked clip duration'}
 															. Sofie may auto-take.
 														</Form.Text>
 													) : null}
@@ -401,8 +410,8 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 													) : null}
 													{scriptDriven && !autoCapable ? (
 														<Form.Text className="text-muted">
-															Manual by design: On air follows script reading time (CPS);
-															Sofie waits for the next take.
+															Manual by design: On air follows script reading time (CPS); Sofie
+															waits for the next take.
 														</Form.Text>
 													) : null}
 													{effectiveHint ? (
@@ -502,35 +511,6 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 						)
 					}}
 				</form.Subscribe>
-
-				<form.Subscribe
-					selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
-					children={([canSubmit, isSubmitting, isPristine]) => (
-						<div className="d-flex justify-content-between">
-							<DeletePartButton
-								rundownId={part.rundownId}
-								segmentId={part.segmentId}
-								partId={part.id}
-								partName={part.name}
-								disabled={!canSubmit}
-							/>
-
-							<ButtonGroup>
-								<Button
-									type="reset"
-									onClick={() => form.reset()}
-									variant="secondary"
-									disabled={isSubmitting || isPristine}
-								>
-									Discard
-								</Button>
-								<Button type="submit" disabled={!canSubmit || isPristine} variant="primary" size="lg">
-									{savedFlash ? 'Saved ✓' : isSubmitting ? 'Saving…' : 'Save'}
-								</Button>
-							</ButtonGroup>
-						</div>
-					)}
-				/>
 			</Form>
 		</div>
 	)
@@ -563,7 +543,7 @@ function DeletePartButton({
 	partName: string
 	disabled: boolean
 }) {
-	const navigate = useNavigate({ from: '/rundown/$rundownId/segment/$segmentId/part/$partId' })
+	const navigate = useNavigate()
 	const dispatch = useAppDispatch()
 	const toasts = useToasts()
 
