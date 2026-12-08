@@ -458,6 +458,8 @@ export interface DailyGenerationStatusResult {
 	status: DailyGenerationStatus | null
 	rundownId: string | null
 	rundownName?: string
+	/** Full generated rundown so list clients can open it without a second fetch. */
+	rundown?: Rundown
 	/** Whether the generated date is selected in dailyCloneWeekdays. */
 	generationEnabled: boolean
 }

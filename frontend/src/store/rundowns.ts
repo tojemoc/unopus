@@ -132,12 +132,15 @@ const rundownsSlice = createSlice({
 			console.log('initRundowns', action)
 			return action.payload
 		},
-		// TODO: prevent already existing IDs to be pushed
 		pushRundown: (state, action: { type: string; payload: Rundown | Rundown[] }) => {
-			if (Array.isArray(action.payload)) {
-				state.push(...action.payload)
-			} else {
-				state.push(action.payload)
+			const rundowns = Array.isArray(action.payload) ? action.payload : [action.payload]
+			for (const rundown of rundowns) {
+				const index = state.findIndex((existing) => existing.id === rundown.id)
+				if (index === -1) {
+					state.push(rundown)
+				} else {
+					state[index] = rundown
+				}
 			}
 		}
 	},

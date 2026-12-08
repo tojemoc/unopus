@@ -5,6 +5,7 @@ import {
 	DAILY_GENERATION_LEASE_MS,
 	generateConfiguredDailyRundownRangeIfNeeded,
 	generateDailyRundownIfNeeded,
+	getDailyGenerationStatusForTemplate,
 	mintIdempotencyKey,
 	readDailyGenerationRow,
 	reconcileDailyGenerationReservation,
@@ -107,6 +108,10 @@ describe('daily generation idempotency', () => {
 		assert.equal(second?.rundownId, first?.rundownId)
 		assert.equal(second?.created, false)
 		assert.equal(countRundownsForTemplate(templateId), rundownCountBefore + 1)
+
+		const status = await getDailyGenerationStatusForTemplate(templateId, { now, settings })
+		assert.equal(status.rundown?.id, first?.rundownId)
+		assert.equal(status.rundownName, first?.rundown?.name)
 	})
 
 	it('different day produces a new rundown', async () => {
