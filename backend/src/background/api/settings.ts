@@ -232,9 +232,13 @@ export const mutations = {
 			...payload
 		}
 
+		const explicitTemplateId = Object.prototype.hasOwnProperty.call(
+			payload,
+			'dailyTemplateRundownId'
+		)
 		const { error: validationError, normalized } = await validateDailyTemplateSettings(
 			merged,
-			{ strictTemplateId: true }
+			{ strictTemplateId: explicitTemplateId }
 		)
 		if (validationError) {
 			return { error: validationError }
@@ -289,8 +293,7 @@ export const mutations = {
 		const previousTimezone =
 			existing?.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
 		const nextTimezone = normalized.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
-		const templateId =
-			normalized.dailyTemplateRundownId?.trim() || existing?.dailyTemplateRundownId?.trim()
+		const templateId = normalized.dailyTemplateRundownId?.trim()
 
 		try {
 			const stmt = db.prepare(`
@@ -299,8 +302,13 @@ export const mutations = {
 				WHERE id = 'settings';
 			`)
 
-			// json_patch cannot remove keys with undefined — encode clears as JSON null then strip.
+			// json_patch cannot remove keys with undefined — encode explicit clears as JSON null.
+			const clearInheritedTemplateId =
+				!explicitTemplateId && Boolean(existing?.dailyTemplateRundownId && !normalized.dailyTemplateRundownId)
 			const patch: Record<string, unknown> = { ...update }
+			if (!explicitTemplateId) {
+				delete patch.dailyTemplateRundownId
+			}
 			for (const key of [
 				'dailyTemplateRundownId',
 				'dailyCloneTime',
@@ -319,6 +327,19 @@ export const mutations = {
 			}
 
 			stmt.run(JSON.stringify(patch))
+			if (clearInheritedTemplateId && existing?.dailyTemplateRundownId) {
+				db.prepare(
+					`
+					UPDATE settings
+					SET document = json_remove(document, ?)
+					WHERE id = 'settings' AND json_extract(document, ?) = ?
+				`
+				).run(
+					'$.dailyTemplateRundownId',
+					'$.dailyTemplateRundownId',
+					existing.dailyTemplateRundownId
+				)
+			}
 
 			if (templateId && previousTimezone !== nextTimezone) {
 				const { reconcileForeignTimezoneInProgress } = await import('./dailyGeneration')

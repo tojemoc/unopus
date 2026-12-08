@@ -49,6 +49,21 @@ async function mutateSegment(segment: Segment): Promise<MutatedSegment> {
 	}
 }
 
+function deleteFailedPresetSegment(segmentId: string): void {
+	try {
+		db.exec('BEGIN TRANSACTION')
+		db.prepare('DELETE FROM pieces WHERE segmentId = ?').run(segmentId)
+		db.prepare('DELETE FROM parts WHERE segmentId = ?').run(segmentId)
+		db.prepare('DELETE FROM segments WHERE id = ?').run(segmentId)
+		db.exec('COMMIT')
+	} catch (error) {
+		try {
+			db.exec('ROLLBACK')
+		} catch {}
+		console.error('Failed to clean up partial preset segment', segmentId, error)
+	}
+}
+
 export async function sendSegmentDiffToCore(oldSegment: Segment, newSegment: Segment) {
 	const rd = await rundownMutations.read({ id: newSegment.rundownId })
 	if (rd.result && !Array.isArray(rd.result) && rd.result.sync === false) {
@@ -122,6 +137,7 @@ export const mutations = {
 		}
 		delete document.playlistId
 		delete document.rundownId
+		delete document.materializePreset
 
 		if (!payload.rundownId)
 			return {
@@ -174,6 +190,7 @@ export const mutations = {
 						presetPieces: template.defaultPieces
 					})
 					if (partError || !createdPart) {
+						deleteFailedPresetSegment(segment.id)
 						return {
 							error: partError ?? new Error(`Failed to materialize preset part: ${template.partType}`)
 						}
@@ -234,6 +251,7 @@ export const mutations = {
 						name: `${sourceSegment.name}${!payload.preserveName ? ' Copy' : ''}`,
 						id: undefined,
 						isTemplate: false,
+						materializePreset: false,
 						...(payload.rank !== undefined ? { rank: payload.rank } : {})
 					})
 

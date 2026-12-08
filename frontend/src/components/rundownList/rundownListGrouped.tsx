@@ -10,6 +10,7 @@ import { fetchRundownStats } from '~/lib/rundownStatsApi'
 import { getSocket } from '~/lib/socket'
 import { useGenerateDailyRundown } from '~/hooks/useGenerateDailyRundown'
 import { RundownPropertiesModal } from '~/components/rundown/rundownPropertiesModal'
+import { formatDateTime } from '~/util/dateTimeFormat'
 import './rundownListGrouped.scss'
 
 function startOfDay(date: Date): number {
@@ -267,7 +268,7 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 											<Card.Title>{rundown.name}</Card.Title>
 											<Card.Text className="text-muted small mb-2">
 												{rundown.expectedStartTime
-													? new Date(rundown.expectedStartTime).toLocaleString()
+													? formatDateTime(rundown.expectedStartTime)
 													: 'No scheduled time'}
 											</Card.Text>
 											<div className="d-flex gap-2 flex-wrap mb-3 small">

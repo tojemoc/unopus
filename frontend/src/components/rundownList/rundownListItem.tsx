@@ -11,6 +11,7 @@ import { DeleteRundownButton } from '../rundown/deleteRundownButton'
 import { useToasts } from '../toasts/useToasts'
 import { fetchDailyGenerationStatus, type TemplateDailyStatus } from '~/lib/dailyGenerationApi'
 import { useGenerateDailyRundown } from '~/hooks/useGenerateDailyRundown'
+import { formatDateTime } from '~/util/dateTimeFormat'
 
 export function RundownListItem({
 	rundown,
@@ -129,7 +130,7 @@ export function RundownListItem({
 								}}
 							>
 								{rundown.expectedStartTime ? (
-									new Date(rundown.expectedStartTime).toLocaleString('sv-SE').replace('T', '')
+									formatDateTime(rundown.expectedStartTime)
 								) : (
 									<span style={{ opacity: 0.4 }}>no start selected</span>
 								)}
@@ -144,7 +145,7 @@ export function RundownListItem({
 								}}
 							>
 								{rundown.expectedEndTime ? (
-									new Date(rundown.expectedEndTime).toLocaleString('sv-SE').replace('T', ' ')
+									formatDateTime(rundown.expectedEndTime)
 								) : (
 									<span style={{ opacity: 0.4 }}>no end selected</span>
 								)}

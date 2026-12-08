@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Dropdown, Form, Stack } from 'react-bootstrap'
+import { Button, Form, Stack } from 'react-bootstrap'
 import type { Part, Piece } from '~backend/background/interfaces'
 import { TypeManifestEntity } from '~backend/background/interfaces'
 import { useAppDispatch, useAppSelector } from '~/store/app'
@@ -11,28 +11,13 @@ import { ScriptPieceFlow } from './scriptPieceFlow'
 import { PiecePropertiesForm } from './piecePropertiesForm'
 import { ClockDurationInput } from './clockDurationInput'
 import { DeletePartButton } from './deletePartButton'
-import {
-	filterPieceManifestsForPart,
-	findTypeManifest,
-	toolbarGroupedManifests,
-	toolbarManifests
-} from '~/util/typeManifest'
+import { filterPieceManifestsForPart, findTypeManifest, toolbarManifests } from '~/util/typeManifest'
 import { resolveEffectiveScriptCps } from '~/util/scriptReadingTime'
 import { usePresenceFocus } from '~/hooks/usePresence'
 import { useRundownReadinessContext } from '~/hooks/RundownReadinessContext'
 import { useScriptExpand } from '~/hooks/ScriptExpandContext'
 import { syncWeatherFromImeteo } from '~/lib/weatherApi'
 import { elementByDataId, preserveViewportPosition } from '~/util/stableScroll'
-
-const L3D_VARIANT_LABELS: Record<string, string> = {
-	'l3d-headline': 'Headline',
-	'l3d-mod': 'Moderátor',
-	'l3d-syn': 'Synchrón',
-	'l3d-tema': 'Téma',
-	'l3d-sjv': 'SJV',
-	'l3d-sport': 'SPORT',
-	'l3d-odporucanie': 'Odporúčanie'
-}
 
 export function PartExpandedPanel({ part, readOnly = false }: { part: Part; readOnly?: boolean }) {
 	const dispatch = useAppDispatch()
@@ -103,11 +88,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 		manifests,
 		livePart.partType,
 		toolbarManifests(manifests, TypeManifestEntity.Piece)
-	)
-	const l3dVariants = filterPieceManifestsForPart(
-		manifests,
-		livePart.partType,
-		toolbarGroupedManifests(manifests, TypeManifestEntity.Piece, 'l3d')
 	)
 
 	const savePart = async () => {
@@ -352,28 +332,6 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 
 			{readOnly ? null : (
 				<Stack direction="horizontal" gap={1} className="part-expanded-panel__add flex-wrap">
-					{l3dVariants.length > 0 ? (
-						<Dropdown>
-							<Dropdown.Toggle
-								as="button"
-								type="button"
-								className="script-add-piece"
-								style={{ borderColor: l3dVariants[0]?.colour ?? '#8c564b' }}
-							>
-								+ L3D
-							</Dropdown.Toggle>
-							<Dropdown.Menu>
-								{l3dVariants.map((manifest) => (
-									<Dropdown.Item
-										key={manifest.id}
-										onClick={() => void insertPieceAtFront(manifest.id)}
-									>
-										{L3D_VARIANT_LABELS[manifest.id] ?? manifest.name}
-									</Dropdown.Item>
-								))}
-							</Dropdown.Menu>
-						</Dropdown>
-					) : null}
 					{addableTypes.map((manifest) => (
 						<button
 							key={manifest.id}
@@ -382,7 +340,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 							style={{ borderColor: manifest.colour }}
 							onClick={() => void insertPieceAtFront(manifest.id)}
 						>
-							+ {manifest.shortName ?? manifest.name}
+							+ {typeof manifest.shortName === 'string' && manifest.shortName.trim() ? manifest.shortName : manifest.name}
 						</button>
 					))}
 				</Stack>

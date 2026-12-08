@@ -219,8 +219,8 @@ export interface TypeManifest {
 	 */
 	techOnly?: boolean
 	/**
-	 * Group id for collapsing several piece types into one toolbar control
-	 * (e.g. `"l3d"` → a single + L3D dropdown).
+	 * Legacy group id from the retired + L3D dropdown. Kept so old manifests
+	 * can be detected and shown as normal piece buttons.
 	 */
 	toolbarGroup?: string
 	/**

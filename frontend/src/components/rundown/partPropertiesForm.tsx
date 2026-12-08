@@ -9,6 +9,7 @@ import { TypeManifestEntity } from '~backend/background/interfaces'
 import { fetchEntityEdit } from '~/lib/authApi'
 import { useNavigate } from '@tanstack/react-router'
 import { useAppDispatch, useAppSelector } from '~/store/app'
+import { formatDateTime } from '~/util/dateTimeFormat'
 import { removePart, updatePart } from '~/store/parts'
 import { useToasts } from '../toasts/useToasts'
 import { ForcedAutoBadge } from '~/components/rundown/forcedAutoBadge'
@@ -140,7 +141,7 @@ export function PartPropertiesForm({ part }: { part: Part }) {
 			</h2>
 			{lastEdit && (
 				<p className="text-muted small">
-					Last saved by {lastEdit.displayName} · {new Date(lastEdit.editedAt).toLocaleString()}
+					Last saved by {lastEdit.displayName} · {formatDateTime(lastEdit.editedAt)}
 				</p>
 			)}
 

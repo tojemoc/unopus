@@ -26,9 +26,8 @@ assert.ok(snapped === sample.indexOf('večer') || snapped === sample.indexOf('ve
 function toolbarManifests(manifests, includeTechOnly) {
 	return manifests
 		.filter((m) => m.entityType === 'piece')
-		.filter((m) => m.showInToolbar !== false)
+		.filter((m) => m.techOnly || m.toolbarGroup || m.showInToolbar !== false)
 		.filter((m) => includeTechOnly || !m.techOnly)
-		.filter((m) => !m.toolbarGroup)
 }
 const manifests = [
 	{ id: 'video', entityType: 'piece' },
@@ -38,11 +37,11 @@ const manifests = [
 ]
 assert.deepEqual(
 	toolbarManifests(manifests, false).map((m) => m.id),
-	['video', 'source']
+	['video', 'l3d-tema', 'source']
 )
 assert.deepEqual(
 	toolbarManifests(manifests, true).map((m) => m.id),
-	['video', 'camera', 'source']
+	['video', 'camera', 'l3d-tema', 'source']
 )
 
 console.log('re-ux-helpers: ok')
