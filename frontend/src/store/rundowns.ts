@@ -22,6 +22,13 @@ export interface RemoveRundownPayload {
 	id: string
 }
 
+// Ids deleted in this session must never re-enter through pushRundown: a status
+// or generate response serialized before the delete can resolve after it and
+// resurrect the entry. Copies, regenerations and imports always use fresh ids
+// (imports bypass pushRundown entirely), so no legitimate flow is blocked; a
+// reload re-reads backend truth, so session scope is sufficient.
+const deletedRundownIds = new Set<string>()
+
 export const addNewRundown = createAppAsyncThunk(
 	'rundowns/addNewRundown',
 	async (initialRundown: NewRundownPayload) => {
@@ -68,6 +75,7 @@ export const removeRundown = createAppAsyncThunk(
 	'rundowns/removeRundown',
 	async (payload: RemoveRundownPayload) => {
 		await ipcAPI.deleteRundown(payload.id)
+		deletedRundownIds.add(payload.id)
 		return payload
 	}
 )
@@ -135,6 +143,7 @@ const rundownsSlice = createSlice({
 		pushRundown: (state, action: { type: string; payload: Rundown | Rundown[] }) => {
 			const rundowns = Array.isArray(action.payload) ? action.payload : [action.payload]
 			for (const rundown of rundowns) {
+				if (deletedRundownIds.has(rundown.id)) continue
 				const index = state.findIndex((existing) => existing.id === rundown.id)
 				if (index === -1) {
 					state.push(rundown)
