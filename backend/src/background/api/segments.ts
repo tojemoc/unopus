@@ -137,6 +137,7 @@ export const mutations = {
 		}
 		delete document.playlistId
 		delete document.rundownId
+		delete document.materializePreset
 
 		if (!payload.rundownId)
 			return {
@@ -250,6 +251,7 @@ export const mutations = {
 						name: `${sourceSegment.name}${!payload.preserveName ? ' Copy' : ''}`,
 						id: undefined,
 						isTemplate: false,
+						materializePreset: false,
 						...(payload.rank !== undefined ? { rank: payload.rank } : {})
 					})
 

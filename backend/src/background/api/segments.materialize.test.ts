@@ -121,6 +121,22 @@ describe('segment preset materialization', () => {
 			assert.deepEqual(pieceTypes(closing[0]), ['ilu-zaver', 'l3d-odporucanie', 'camera', 'wipe'])
 			assert.deepEqual(pieceTypes(closing[1]), ['outro'])
 			assert.equal(piecesForPart(closing[1].id)[0]?.payload?.fileName, 'assets/outro.mov')
+
+			const openingSegment = byType.get('opening')
+			assert.ok(openingSegment)
+			assert.equal('materializePreset' in openingSegment, false)
+
+			db.prepare(`UPDATE segments SET document = json_patch(document, json(?)) WHERE id = ?`).run(
+				JSON.stringify({ materializePreset: true }),
+				openingSegment.id
+			)
+			const copied = await segmentMutations.createSegmentCopy({
+				id: openingSegment.id,
+				rundownId
+			})
+			assert.equal(copied.error, undefined)
+			assert.ok(copied.result)
+			assert.equal(partsForSegment(copied.result.segment.id).length, intro.length)
 		} finally {
 			const segmentIds = (
 				db.prepare(`SELECT id FROM segments WHERE rundownId = ?`).all(rundownId) as Array<{ id: string }>
