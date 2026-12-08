@@ -47,6 +47,34 @@ describe('settings daily template validation', () => {
 	})
 
 
+	it('preserves a concurrently selected template instead of clearing it as stale', async () => {
+		const danglingId = 'settings-test-deleted-template'
+		await seedTemplate()
+		const created = await settingsMutations.create({ dailyTemplateRundownId: TEMPLATE_ID })
+		assert.equal(created.error, undefined)
+		db.prepare(`UPDATE settings SET document = json_patch(document, json(?)) WHERE id = 'settings'`).run(
+			JSON.stringify({ dailyTemplateRundownId: danglingId })
+		)
+
+		const originalReadOne = rundownMutations.readOne
+		rundownMutations.readOne = async (id: string) => {
+			if (id === danglingId) {
+				db.prepare(
+					`UPDATE settings SET document = json_patch(document, json(?)) WHERE id = 'settings'`
+				).run(JSON.stringify({ dailyTemplateRundownId: TEMPLATE_ID }))
+			}
+			return originalReadOne.call(rundownMutations, id)
+		}
+
+		try {
+			const updated = await settingsMutations.update({ coreUrl: '127.0.0.1' })
+			assert.equal(updated.error, undefined)
+			assert.equal(updated.result?.dailyTemplateRundownId, TEMPLATE_ID)
+		} finally {
+			rundownMutations.readOne = originalReadOne
+		}
+	})
+
 	it('still accepts an explicitly selected existing template', async () => {
 		await seedTemplate()
 		const created = await settingsMutations.create({})

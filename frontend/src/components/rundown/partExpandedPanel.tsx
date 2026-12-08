@@ -340,7 +340,7 @@ export function PartExpandedPanel({ part, readOnly = false }: { part: Part; read
 							style={{ borderColor: manifest.colour }}
 							onClick={() => void insertPieceAtFront(manifest.id)}
 						>
-							+ {manifest.shortName ?? manifest.name}
+							+ {manifest.shortName?.trim() ? manifest.shortName : manifest.name}
 						</button>
 					))}
 				</Stack>

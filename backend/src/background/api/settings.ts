@@ -302,10 +302,12 @@ export const mutations = {
 				WHERE id = 'settings';
 			`)
 
-			// json_patch cannot remove keys with undefined — encode clears as JSON null then strip.
+			// json_patch cannot remove keys with undefined — encode explicit clears as JSON null.
+			const clearInheritedTemplateId =
+				!explicitTemplateId && Boolean(existing?.dailyTemplateRundownId && !normalized.dailyTemplateRundownId)
 			const patch: Record<string, unknown> = { ...update }
-			if (existing?.dailyTemplateRundownId && !normalized.dailyTemplateRundownId) {
-				patch.dailyTemplateRundownId = null
+			if (!explicitTemplateId) {
+				delete patch.dailyTemplateRundownId
 			}
 			for (const key of [
 				'dailyTemplateRundownId',
@@ -325,6 +327,19 @@ export const mutations = {
 			}
 
 			stmt.run(JSON.stringify(patch))
+			if (clearInheritedTemplateId && existing?.dailyTemplateRundownId) {
+				db.prepare(
+					`
+					UPDATE settings
+					SET document = json_remove(document, ?)
+					WHERE id = 'settings' AND json_extract(document, ?) = ?
+				`
+				).run(
+					'$.dailyTemplateRundownId',
+					'$.dailyTemplateRundownId',
+					existing.dailyTemplateRundownId
+				)
+			}
 
 			if (templateId && previousTimezone !== nextTimezone) {
 				const { reconcileForeignTimezoneInProgress } = await import('./dailyGeneration')

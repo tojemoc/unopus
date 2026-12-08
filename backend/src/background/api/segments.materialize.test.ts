@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { db } from '../db.js'
 import { TYPE_MANIFESTS } from '../manifest.js'
-import type { Part, Piece } from '../interfaces.js'
+import { TypeManifestEntity, type Part, type Piece } from '../interfaces.js'
 import { mutations as segmentMutations } from './segments.js'
 import { mutations as typeManifestMutations } from './typeManifests.js'
 
@@ -141,6 +141,81 @@ describe('segment preset materialization', () => {
 					type.id,
 					type.entityType
 				)
+			}
+		}
+	})
+
+	it('removes the segment and partial parts when preset materialization fails', async () => {
+		const suffix = `${Date.now()}-cleanup`
+		const rundownId = `test-preset-rundown-${suffix}`
+		const pieceTypeId = `test-piece-${suffix}`
+		const partTypeId = `test-part-${suffix}`
+		const segmentTypeId = `test-segment-${suffix}`
+		seedRundown(rundownId)
+
+		try {
+			for (const manifest of [
+				{
+					id: pieceTypeId,
+					entityType: TypeManifestEntity.Piece,
+					name: 'Test piece',
+					shortName: 'TP',
+					colour: '#ffffff',
+					payload: []
+				},
+				{
+					id: partTypeId,
+					entityType: TypeManifestEntity.Part,
+					name: 'Test part',
+					shortName: 'TP',
+					colour: '#ffffff',
+					defaultPieces: [{ pieceType: pieceTypeId }],
+					payload: []
+				},
+				{
+					id: segmentTypeId,
+					entityType: TypeManifestEntity.Segment,
+					name: 'Broken test segment',
+					shortName: 'BTS',
+					colour: '#ffffff',
+					defaultParts: [{ partType: partTypeId }, { partType: `missing-part-${suffix}` }],
+					payload: []
+				}
+			]) {
+				const { error } = await typeManifestMutations.create(manifest)
+				assert.equal(error, undefined)
+			}
+
+			const { result, error } = await segmentMutations.create({
+				playlistId: null,
+				rundownId,
+				segmentType: segmentTypeId,
+				name: 'Broken test segment',
+				float: false,
+				materializePreset: true,
+				payload: {}
+			})
+
+			assert.equal(result, undefined)
+			assert.match(error?.message ?? '', /Invalid part type/)
+
+			for (const table of ['segments', 'parts', 'pieces'] as const) {
+				const row = db
+					.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE rundownId = ?`)
+					.get(rundownId) as { count: number }
+				assert.equal(row.count, 0, `${table} rows were left behind`)
+			}
+		} finally {
+			db.prepare(`DELETE FROM pieces WHERE rundownId = ?`).run(rundownId)
+			db.prepare(`DELETE FROM parts WHERE rundownId = ?`).run(rundownId)
+			db.prepare(`DELETE FROM segments WHERE rundownId = ?`).run(rundownId)
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(rundownId)
+			for (const [id, entityType] of [
+				[pieceTypeId, TypeManifestEntity.Piece],
+				[partTypeId, TypeManifestEntity.Part],
+				[segmentTypeId, TypeManifestEntity.Segment]
+			] as const) {
+				db.prepare(`DELETE FROM typeManifests WHERE id = ? AND entityType = ?`).run(id, entityType)
 			}
 		}
 	})

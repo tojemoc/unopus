@@ -95,34 +95,37 @@ export function SegmentButtons({
 					</span>
 					Empty segment
 				</button>
-				{segmentTypeManifests.map((manifest) => (
-					<button
-						key={manifest.id}
-						className="segment-button preset-button"
-						type="button"
-						style={
-							hero
-								? {
-										borderColor: manifest.colour,
-										backgroundColor: manifest.colour,
-										color: 'var(--re-text-on-chip)'
-									}
-								: { borderColor: manifest.colour }
-						}
-						onClick={() =>
-							handleAddSegment({
-								segmentType: manifest.id,
-								name: manifest.buttonLabel ?? manifest.name,
-								materializePreset: true
-							})
-						}
-					>
-						<span className="preset-button__icon" aria-hidden>
-							<IconSegment size={hero ? 15 : 12} />
-						</span>
-						{manifest.buttonLabel ?? manifest.name}
-					</button>
-				))}
+				{segmentTypeManifests.map((manifest) => {
+					const label = manifest.buttonLabel?.trim() || manifest.name?.trim() || manifest.id
+					return (
+						<button
+							key={manifest.id}
+							className="segment-button preset-button"
+							type="button"
+							style={
+								hero
+									? {
+											borderColor: manifest.colour,
+											backgroundColor: manifest.colour,
+											color: 'var(--re-text-on-chip)'
+										}
+									: { borderColor: manifest.colour }
+							}
+							onClick={() =>
+								handleAddSegment({
+									segmentType: manifest.id,
+									name: label,
+									materializePreset: true
+								})
+							}
+						>
+							<span className="preset-button__icon" aria-hidden>
+								<IconSegment size={hero ? 15 : 12} />
+							</span>
+							{label}
+						</button>
+					)
+				})}
 				{showImport && (
 					<button
 						className="segment-button add-button import-button"
