@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import { db } from '../db.js'
+import { mutations as rundownMutations } from './rundowns.js'
+import { mutations as settingsMutations } from './settings.js'
+
+const TEMPLATE_ID = 'settings-test-daily-template'
+
+async function seedTemplate(): Promise<void> {
+	const { error } = await rundownMutations.create({
+		id: TEMPLATE_ID,
+		name: 'Settings test template',
+		playlistId: null,
+		sync: false,
+		isTemplate: true,
+		payload: {}
+	})
+	if (error) throw error
+}
+
+function cleanup(): void {
+	for (const table of ['pieces', 'parts', 'segments'] as const) {
+		db.prepare(`DELETE FROM ${table} WHERE rundownId = ?`).run(TEMPLATE_ID)
+	}
+	db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(TEMPLATE_ID)
+	db.prepare(`DELETE FROM settings WHERE id = 'settings'`).run()
+}
+
+describe('settings daily template validation', () => {
+	beforeEach(cleanup)
+	afterEach(cleanup)
+
+	it('clears a deleted inherited daily template instead of rejecting unrelated settings', async () => {
+		await seedTemplate()
+		const created = await settingsMutations.create({ dailyTemplateRundownId: TEMPLATE_ID })
+		assert.equal(created.error, undefined)
+
+		db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(TEMPLATE_ID)
+
+		const updated = await settingsMutations.update({ coreUrl: '127.0.0.1' })
+		assert.equal(updated.error, undefined)
+		assert.equal(updated.result?.dailyTemplateRundownId, undefined)
+
+		const raw = await settingsMutations.readRaw()
+		assert.equal(raw.result?.dailyTemplateRundownId, undefined)
+		assert.equal(raw.result?.coreUrl, '127.0.0.1')
+	})
+
+
+	it('still accepts an explicitly selected existing template', async () => {
+		await seedTemplate()
+		const created = await settingsMutations.create({})
+		assert.equal(created.error, undefined)
+		const updated = await settingsMutations.update({ dailyTemplateRundownId: TEMPLATE_ID })
+		assert.equal(updated.error, undefined)
+		assert.equal(updated.result?.dailyTemplateRundownId, TEMPLATE_ID)
+	})
+
+	it('still rejects an explicitly selected missing daily template', async () => {
+		const created = await settingsMutations.create({})
+		assert.equal(created.error, undefined)
+		const updated = await settingsMutations.update({ dailyTemplateRundownId: 'missing-template' })
+		assert.match(updated.error?.message ?? '', /does not exist/)
+	})
+})

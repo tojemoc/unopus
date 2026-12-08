@@ -4,6 +4,7 @@ import { useForm } from '@tanstack/react-form'
 import { Form, Button, ButtonGroup } from 'react-bootstrap'
 import { FieldInfo } from '~/components/form'
 import { useToasts } from '~/components/toasts/useToasts'
+import { DeleteButtonWrapper } from '~/components/deleteButtonWrapper'
 import { useAppDispatch } from '~/store/app'
 import { updateTypeManifest, removeTypeManifest } from '~/store/typeManifest'
 import type { TypeManifest, PayloadManifest } from '~backend/background/interfaces'
@@ -60,12 +61,8 @@ export function TypeManifestForm({
 		form.setFieldValue('payload', [...current, newField])
 	}
 
-	const deleteType = () => {
-		dispatch(removeTypeManifest({ id: manifest.id, entityType: manifest.entityType })).catch((e) => {
-			console.error(e)
-			toasts.show({ headerContent: 'Deleting type', bodyContent: 'Unexpected error' })
-		})
-	}
+	const deleteType = () =>
+		dispatch(removeTypeManifest({ id: manifest.id, entityType: manifest.entityType })).unwrap()
 
 	return (
 		<div>
@@ -352,9 +349,12 @@ export function TypeManifestForm({
 					selector={(state) => [state.canSubmit, state.isSubmitting, state.isPristine]}
 					children={([canSubmit, isSubmitting, isPristine]) => (
 						<div className="d-flex justify-content-between">
-							<Button onClick={deleteType} variant="danger">
-								Delete
-							</Button>
+							<DeleteButtonWrapper
+								entityLabel="type manifest"
+								entityName={manifest.name || manifest.id}
+								disabled={false}
+								onDelete={deleteType}
+							/>
 
 							<ButtonGroup>
 								<Button

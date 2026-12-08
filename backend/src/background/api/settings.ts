@@ -232,9 +232,13 @@ export const mutations = {
 			...payload
 		}
 
+		const explicitTemplateId = Object.prototype.hasOwnProperty.call(
+			payload,
+			'dailyTemplateRundownId'
+		)
 		const { error: validationError, normalized } = await validateDailyTemplateSettings(
 			merged,
-			{ strictTemplateId: true }
+			{ strictTemplateId: explicitTemplateId }
 		)
 		if (validationError) {
 			return { error: validationError }
@@ -289,8 +293,7 @@ export const mutations = {
 		const previousTimezone =
 			existing?.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
 		const nextTimezone = normalized.dailyCloneTimezone?.trim() || DEFAULT_DAILY_CLONE_TIMEZONE
-		const templateId =
-			normalized.dailyTemplateRundownId?.trim() || existing?.dailyTemplateRundownId?.trim()
+		const templateId = normalized.dailyTemplateRundownId?.trim()
 
 		try {
 			const stmt = db.prepare(`
@@ -301,6 +304,9 @@ export const mutations = {
 
 			// json_patch cannot remove keys with undefined — encode clears as JSON null then strip.
 			const patch: Record<string, unknown> = { ...update }
+			if (existing?.dailyTemplateRundownId && !normalized.dailyTemplateRundownId) {
+				patch.dailyTemplateRundownId = null
+			}
 			for (const key of [
 				'dailyTemplateRundownId',
 				'dailyCloneTime',
