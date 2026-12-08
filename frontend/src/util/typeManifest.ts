@@ -35,24 +35,9 @@ export function toolbarManifests(
 	return (
 		manifests
 			?.filter((m) => m.entityType === entityType)
-			// techOnly types are always in the toolbar — ignore stale showInToolbar:false
-			// left in the DB from older asset pins.
-			.filter((m) => (m.techOnly ? true : m.showInToolbar !== false))
-			// Grouped types (e.g. L3D) get their own toolbar control.
-			.filter((m) => !m.toolbarGroup) ?? []
-	)
-}
-
-/** Piece types collapsed into one toolbar control (e.g. L3D variants). */
-export function toolbarGroupedManifests(
-	manifests: TypeManifest[] | null | undefined,
-	entityType: string,
-	groupId: string
-): TypeManifest[] {
-	return (
-		manifests
-			?.filter((m) => m.entityType === entityType)
-			.filter((m) => m.toolbarGroup === groupId) ?? []
+			// techOnly and legacy grouped types (L3D) are always in the toolbar — ignore
+			// stale showInToolbar:false left in the DB from older asset pins.
+			.filter((m) => (m.techOnly || m.toolbarGroup ? true : m.showInToolbar !== false)) ?? []
 	)
 }
 
