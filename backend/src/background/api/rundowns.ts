@@ -306,8 +306,13 @@ export const mutations = {
 		}
 	},
 	async delete(payload: MutationRundownDelete): Promise<{ error?: Error }> {
+		// Only roll back a transaction this call actually opened: rolling back when
+		// BEGIN failed would end a transaction owned by someone else, and a failed
+		// delete left unrolled poisons every later write on this connection.
+		let transactionOpen = false
 		try {
 			db.exec('BEGIN TRANSACTION')
+			transactionOpen = true
 
 			db.prepare('DELETE FROM pieces WHERE rundownId = ?').run(payload.id)
 			db.prepare('DELETE FROM parts WHERE rundownId = ?').run(payload.id)
@@ -318,10 +323,18 @@ export const mutations = {
 			db.prepare('DELETE FROM rundowns WHERE id = ?').run(payload.id)
 
 			db.exec('COMMIT')
+			transactionOpen = false
 
 			return {}
 		} catch (e) {
 			console.error(e)
+			if (transactionOpen) {
+				try {
+					db.exec('ROLLBACK')
+				} catch (rollbackError) {
+					console.error(rollbackError)
+				}
+			}
 			return { error: e as Error }
 		}
 	}

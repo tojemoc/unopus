@@ -35,3 +35,64 @@ describe('rundown mediaFolderPath updates', () => {
 		}
 	})
 })
+
+describe('rundown delete transactions', () => {
+	it('rolls back earlier row deletes when a later statement fails', async () => {
+		const id = `test-rundown-delete-rollback-${Date.now()}`
+		const segmentId = `${id}-segment`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify(rundownDocument(id))
+		)
+		db.prepare(`INSERT INTO segments (id, playlistId, rundownId, document) VALUES (?, NULL, ?, json('{}'))`).run(
+			segmentId,
+			id
+		)
+		// Abort only the final rundowns DELETE so the earlier segment delete has
+		// already executed inside the transaction and must be rolled back.
+		db.exec(
+			`CREATE TEMP TRIGGER fail_test_rundown_delete BEFORE DELETE ON rundowns BEGIN SELECT RAISE(ABORT, 'forced test failure'); END`
+		)
+		try {
+			const result = await mutations.delete({ id })
+			assert.ok(result.error, 'delete must report the forced failure')
+			assert.ok(
+				db.prepare(`SELECT id FROM segments WHERE id = ?`).get(segmentId),
+				'segment delete must be rolled back with the transaction'
+			)
+			assert.ok(
+				db.prepare(`SELECT id FROM rundowns WHERE id = ?`).get(id),
+				'rundown row must survive the aborted transaction'
+			)
+			// No transaction may be left open: a fresh BEGIN must succeed.
+			db.exec('BEGIN')
+			db.exec('ROLLBACK')
+		} finally {
+			db.exec(`DROP TRIGGER IF EXISTS fail_test_rundown_delete`)
+			db.prepare(`DELETE FROM segments WHERE id = ?`).run(segmentId)
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('does not roll back a transaction owned by someone else when BEGIN fails', async () => {
+		const id = `test-rundown-delete-begin-${Date.now()}`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify(rundownDocument(id))
+		)
+		db.exec('BEGIN')
+		try {
+			const result = await mutations.delete({ id })
+			assert.ok(result.error, 'nested BEGIN must fail')
+		} finally {
+			// The outer transaction must still be active — a misguided rollback
+			// inside mutations.delete would have closed it and this would throw.
+			db.exec('ROLLBACK')
+		}
+		assert.ok(
+			db.prepare(`SELECT id FROM rundowns WHERE id = ?`).get(id),
+			'nothing may be deleted when BEGIN failed'
+		)
+		db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+	})
+})
