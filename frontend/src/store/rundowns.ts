@@ -75,7 +75,7 @@ export const removeRundown = createAppAsyncThunk(
 	'rundowns/removeRundown',
 	async (payload: RemoveRundownPayload) => {
 		const response = await ipcAPI.deleteRundown(payload.id)
-		if (response?.result !== true) {
+		if (response !== true) {
 			throw new Error('Delete was rejected by the server')
 		}
 		deletedRundownIds.add(payload.id)
