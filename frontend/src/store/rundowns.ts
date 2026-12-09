@@ -74,7 +74,10 @@ export const updateRundown = createAppAsyncThunk<
 export const removeRundown = createAppAsyncThunk(
 	'rundowns/removeRundown',
 	async (payload: RemoveRundownPayload) => {
-		await ipcAPI.deleteRundown(payload.id)
+		const response = await ipcAPI.deleteRundown(payload.id)
+		if (response?.result !== true) {
+			throw new Error('Delete was rejected by the server')
+		}
 		deletedRundownIds.add(payload.id)
 		return payload
 	}
@@ -144,12 +147,12 @@ const rundownsSlice = createSlice({
 			const rundowns = Array.isArray(action.payload) ? action.payload : [action.payload]
 			for (const rundown of rundowns) {
 				if (deletedRundownIds.has(rundown.id)) continue
-				const index = state.findIndex((existing) => existing.id === rundown.id)
-				if (index === -1) {
-					state.push(rundown)
-				} else {
-					state[index] = rundown
-				}
+				// Insert-only: entries already in the store are at least as fresh as any
+				// response carrying them (every edit routes through this store), and a
+				// stale response object spread into updateRundown would write reverted
+				// fields back to the server. Copies/regenerations use fresh ids anyway.
+				if (state.some((existing) => existing.id === rundown.id)) continue
+				state.push(rundown)
 			}
 		}
 	},
