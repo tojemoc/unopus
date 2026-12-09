@@ -75,8 +75,11 @@ export const removeRundown = createAppAsyncThunk(
 	'rundowns/removeRundown',
 	async (payload: RemoveRundownPayload) => {
 		const response = await ipcAPI.deleteRundown(payload.id)
-		if (response !== true) {
-			throw new Error('Delete was rejected by the server')
+		if (response?.result !== true) {
+			throw new Error(response?.error ?? 'Delete was rejected by the server')
+		}
+		if (response.error) {
+			console.warn('Rundown deleted, but removing it from Sofie Core failed:', response.error)
 		}
 		deletedRundownIds.add(payload.id)
 		return payload

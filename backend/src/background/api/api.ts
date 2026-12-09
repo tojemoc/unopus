@@ -58,7 +58,7 @@ export interface BackendApi {
 	addNewRundown: (rundown: MutationRundownCreate) => Promise<Rundown>
 	copyRundown: (payload: MutationRundownCopy) => Promise<Rundown>
 	updateRundown: (rundown: MutationRundownUpdate) => Promise<{ result?: Rundown; error?: string }>
-	deleteRundown: (rundownId: string) => Promise<boolean>
+	deleteRundown: (rundownId: string) => Promise<{ result?: boolean; error?: string }>
 
 	getSegments: (payload: MutationSegmentsRead) => Promise<Segment[]>
 	addNewSegment: (segment: MutationSegmentCreate) => Promise<Segment>
