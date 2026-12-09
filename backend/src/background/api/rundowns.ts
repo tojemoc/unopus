@@ -306,8 +306,13 @@ export const mutations = {
 		}
 	},
 	async delete(payload: MutationRundownDelete): Promise<{ error?: Error }> {
+		// Only roll back a transaction this call actually opened: rolling back when
+		// BEGIN failed would end a transaction owned by someone else, and a failed
+		// delete left unrolled poisons every later write on this connection.
+		let transactionOpen = false
 		try {
 			db.exec('BEGIN TRANSACTION')
+			transactionOpen = true
 
 			db.prepare('DELETE FROM pieces WHERE rundownId = ?').run(payload.id)
 			db.prepare('DELETE FROM parts WHERE rundownId = ?').run(payload.id)
@@ -318,10 +323,18 @@ export const mutations = {
 			db.prepare('DELETE FROM rundowns WHERE id = ?').run(payload.id)
 
 			db.exec('COMMIT')
+			transactionOpen = false
 
 			return {}
 		} catch (e) {
 			console.error(e)
+			if (transactionOpen) {
+				try {
+					db.exec('ROLLBACK')
+				} catch (rollbackError) {
+					console.error(rollbackError)
+				}
+			}
 			return { error: e as Error }
 		}
 	}
@@ -384,8 +397,17 @@ export function registerRundownsHandlers(socket: Socket, io: Server) {
 				break
 			case IpcOperationType.Delete:
 				{
-					const { result, error } = await handleDeleteRundown(payload)
-					callback(result || error)
+					const { committed, error } = await handleDeleteRundown(payload)
+					// Errors must be serialized explicitly: Error.message is not enumerable.
+					callback({
+						result: committed,
+						error:
+							error === undefined
+								? undefined
+								: error instanceof Error
+									? error.message
+									: String(error)
+					})
 				}
 				break
 			default:
@@ -446,23 +468,23 @@ async function handleUpdateRundown(payload: MutationRundownUpdate) {
 }
 async function handleDeleteRundown(payload: MutationRundownDelete) {
 	{
-		let returnedError: unknown | Error | undefined
-
 		const { result: document } = await mutations.read({ id: payload.id })
 		const { error: deleteError } = await mutations.delete(payload)
 
-		if (deleteError) returnedError = deleteError
-
+		let coreError: unknown | Error | undefined
 		if (document && 'id' in document && !deleteError && document.sync) {
 			try {
 				await coreHandler.core.coreMethods.dataRundownDelete(document.id)
 			} catch (error) {
 				console.error(error)
-				returnedError = error
+				coreError = error
 			}
 		}
 
-		return { result: returnedError === undefined ? true : undefined, error: returnedError }
+		// `committed` tracks the database delete only: once the rows are gone the
+		// client must drop the entry even when the Core delete failed, otherwise the
+		// store keeps a zombie the backend no longer knows about.
+		return { committed: deleteError === undefined, error: deleteError ?? coreError }
 	}
 }
 

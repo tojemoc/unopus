@@ -894,6 +894,7 @@ export async function getDailyGenerationStatusForTemplate(
 		status: 'completed',
 		rundownId: row.rundownId,
 		rundownName: rundown.name,
+		rundown,
 		generationEnabled: isDailyCloneWeekdayEnabled(generatedDate, settings.dailyCloneWeekdays)
 	}
 }

@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BsGear } from 'react-icons/bs'
 import type { Rundown, RundownStats } from '~backend/background/interfaces'
-import { useAppSelector } from '~/store/app'
+import { useAppDispatch, useAppSelector } from '~/store/app'
+import { pushRundown } from '~/store/rundowns'
 import { CoreConnectionStatus } from '~backend/background/interfaces'
 import { fetchDailyGenerationStatuses, type TemplateDailyStatus } from '~/lib/dailyGenerationApi'
 import { fetchRundownStats } from '~/lib/rundownStatsApi'
@@ -66,6 +67,7 @@ const DATE_BOUNDARY_REFRESH_INTERVAL_MS = 15 * 60 * 1000
 const MAX_STATUS_REFRESH_RETRIES = 4
 
 export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
+	const dispatch = useAppDispatch()
 	const coreStatus = useAppSelector((s) => s.coreConnectionStatus.status)
 	const [statuses, setStatuses] = useState<Record<string, TemplateDailyStatus>>({})
 	const [stats, setStats] = useState<Record<string, RundownStats>>({})
@@ -133,6 +135,9 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 				next[status.templateId] = status
 			}
 			if (seq === statusRequestSeq.current) {
+				for (const status of list) {
+					if (status.rundown) dispatch(pushRundown(status.rundown))
+				}
 				setStatuses(next)
 			}
 			return true
@@ -140,7 +145,7 @@ export function RundownListGrouped({ rundowns }: RundownListGroupedProps) {
 			console.error(error)
 			return false
 		}
-	}, [hasTemplates])
+	}, [dispatch, hasTemplates])
 
 	const { generate, isGenerating } = useGenerateDailyRundown(async () => {
 		await refreshStatuses()

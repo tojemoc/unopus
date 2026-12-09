@@ -22,6 +22,13 @@ export interface RemoveRundownPayload {
 	id: string
 }
 
+// Ids deleted in this session must never re-enter through pushRundown: a status
+// or generate response serialized before the delete can resolve after it and
+// resurrect the entry. Copies, regenerations and imports always use fresh ids
+// (imports bypass pushRundown entirely), so no legitimate flow is blocked; a
+// reload re-reads backend truth, so session scope is sufficient.
+const deletedRundownIds = new Set<string>()
+
 export const addNewRundown = createAppAsyncThunk(
 	'rundowns/addNewRundown',
 	async (initialRundown: NewRundownPayload) => {
@@ -67,7 +74,14 @@ export const updateRundown = createAppAsyncThunk<
 export const removeRundown = createAppAsyncThunk(
 	'rundowns/removeRundown',
 	async (payload: RemoveRundownPayload) => {
-		await ipcAPI.deleteRundown(payload.id)
+		const response = await ipcAPI.deleteRundown(payload.id)
+		if (response?.result !== true) {
+			throw new Error(response?.error ?? 'Delete was rejected by the server')
+		}
+		if (response.error) {
+			console.warn('Rundown deleted, but removing it from Sofie Core failed:', response.error)
+		}
+		deletedRundownIds.add(payload.id)
 		return payload
 	}
 )
@@ -132,12 +146,16 @@ const rundownsSlice = createSlice({
 			console.log('initRundowns', action)
 			return action.payload
 		},
-		// TODO: prevent already existing IDs to be pushed
 		pushRundown: (state, action: { type: string; payload: Rundown | Rundown[] }) => {
-			if (Array.isArray(action.payload)) {
-				state.push(...action.payload)
-			} else {
-				state.push(action.payload)
+			const rundowns = Array.isArray(action.payload) ? action.payload : [action.payload]
+			for (const rundown of rundowns) {
+				if (deletedRundownIds.has(rundown.id)) continue
+				// Insert-only: entries already in the store are at least as fresh as any
+				// response carrying them (every edit routes through this store), and a
+				// stale response object spread into updateRundown would write reverted
+				// fields back to the server. Copies/regenerations use fresh ids anyway.
+				if (state.some((existing) => existing.id === rundown.id)) continue
+				state.push(rundown)
 			}
 		}
 	},
