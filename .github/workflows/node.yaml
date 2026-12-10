@@ -11,7 +11,8 @@ on:
 jobs:
   lint:
     name: Typecheck and Lint
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -25,10 +26,15 @@ jobs:
           path: |
             node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
-      - name: Prepare Environment
+      - name: Configure Yarn
         run: |
-          corepack enable
-          yarn
+          mkdir -p .github/bin
+          YARN_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          printf '%s\n' '#!/bin/sh' "exec node \"\$GITHUB_WORKSPACE/.yarn/releases/yarn-${YARN_VERSION}.cjs\" \"\$@\"" > .github/bin/yarn
+          chmod +x .github/bin/yarn
+          echo "$GITHUB_WORKSPACE/.github/bin" >> "$GITHUB_PATH"
+      - name: Prepare Environment
+        run: yarn
         env:
           CI: true
       - name: Fetch sofie megarepo assets
@@ -42,7 +48,8 @@ jobs:
 
   build:
     name: Build
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     # Full TS emit + Vite production build only on main (not every PR push)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
@@ -54,8 +61,13 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Enable Corepack with yarn@4.9.1
-        run: corepack enable && corepack prepare yarn@4.9.1 --activate
+      - name: Configure Yarn
+        run: |
+          mkdir -p .github/bin
+          YARN_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          printf '%s\n' '#!/bin/sh' "exec node \"\$GITHUB_WORKSPACE/.yarn/releases/yarn-${YARN_VERSION}.cjs\" \"\$@\"" > .github/bin/yarn
+          chmod +x .github/bin/yarn
+          echo "$GITHUB_WORKSPACE/.github/bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies with Yarn
         run: yarn install --frozen-lockfile

@@ -174,26 +174,35 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 						</>
 					)}
 				/>
-				<form.Field name="isTemplate">
-					{(templateField) => (
-						<>
-							<Form.Group className="mb-3">
-								<Form.Label htmlFor={templateField.name}>Template:</Form.Label>
-								<Form.Switch
-									name={templateField.name}
-									type="text"
-									checked={templateField.state.value}
-									onBlur={templateField.handleBlur}
-									onChange={(e) => {
-										const checked = e.target.checked
-										templateField.handleChange(checked)
-									}}
-								/>
-							</Form.Group>
-							<FieldInfo field={templateField} />
-						</>
-					)}
-				</form.Field>
+				{liveRundown.idempotencyKey && !liveRundown.isTemplate ? (
+					<Form.Group className="mb-3">
+						<Form.Label>Template:</Form.Label>
+						<Form.Text className="d-block text-muted">
+							A generated rundown cannot be set as a template.
+						</Form.Text>
+					</Form.Group>
+				) : (
+					<form.Field name="isTemplate">
+						{(templateField) => (
+							<>
+								<Form.Group className="mb-3">
+									<Form.Label htmlFor={templateField.name}>Template:</Form.Label>
+									<Form.Switch
+										name={templateField.name}
+										type="text"
+										checked={templateField.state.value}
+										onBlur={templateField.handleBlur}
+										onChange={(e) => {
+											const checked = e.target.checked
+											templateField.handleChange(checked)
+										}}
+									/>
+								</Form.Group>
+								<FieldInfo field={templateField} />
+							</>
+						)}
+					</form.Field>
+				)}
 
 				<form.Field
 					name="expectedStartTime"
