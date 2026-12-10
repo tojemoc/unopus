@@ -302,14 +302,23 @@ export const mutations = {
 			const idempotencyKeyGuard = hasIdempotencyKey
 				? `AND (
 					json_extract(rundowns.document, '$.idempotencyKey') IS NULL
+					OR json_extract(rundowns.document, '$.idempotencyKey') = ''
 					OR json_extract(rundowns.document, '$.idempotencyKey') = ?
+				)`
+				: ''
+			const templateGuard = payload.isTemplate
+				? `AND (
+					json_extract(rundowns.document, '$.isTemplate') = 1
+					OR json_extract(rundowns.document, '$.idempotencyKey') IS NULL
+					OR json_extract(rundowns.document, '$.idempotencyKey') = ''
 				)`
 				: ''
 			const stmt = db.prepare(`
 				UPDATE rundowns
 				SET playlistId = ?, document = (SELECT json_patch(rundowns.document, json(?)) FROM rundowns WHERE id = ?)
 				WHERE id = ?
-				${idempotencyKeyGuard};
+				${idempotencyKeyGuard}
+				${templateGuard};
 			`)
 
 			const params = [payload.playlistId || null, JSON.stringify(update), payload.id, payload.id]
@@ -323,6 +332,9 @@ export const mutations = {
 					payload.idempotencyKey !== currentRundown.idempotencyKey
 				) {
 					return { error: new Error('A generated rundown idempotency key cannot be changed') }
+				}
+				if (payload.isTemplate && currentRundown?.idempotencyKey && !currentRundown.isTemplate) {
+					return { error: new Error('A generated rundown cannot be set as a template') }
 				}
 				throw new Error('No rows were updated')
 			}

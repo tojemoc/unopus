@@ -108,6 +108,22 @@ describe('generated rundown idempotency key updates', () => {
 			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
 		}
 	})
+
+	it('allows stamping a nonempty key over an empty stored key', async () => {
+		const id = `test-generated-rundown-empty-key-stamp-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify({ ...rundownDocument(id), idempotencyKey: '' })
+		)
+		try {
+			const stamped = await mutations.update({ ...rundownDocument(id), idempotencyKey })
+			assert.equal(stamped.error, undefined)
+			assert.equal(stamped.result?.idempotencyKey, idempotencyKey)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
 })
 
 describe('generated rundown template updates', () => {
@@ -124,6 +140,59 @@ describe('generated rundown template updates', () => {
 
 			const { result } = await mutations.readOne(id)
 			assert.equal(result?.isTemplate, false)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('atomically rejects a template conversion racing the generation key stamp', async () => {
+		const id = `test-generated-rundown-template-race-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify(rundownDocument(id))
+		)
+		try {
+			const [stamped, templateUpdate] = await Promise.all([
+				mutations.update({ ...rundownDocument(id), idempotencyKey }),
+				mutations.update({ ...rundownDocument(id), isTemplate: true })
+			])
+			assert.equal(stamped.error, undefined)
+			assert.equal(templateUpdate.result, undefined)
+			assert.match(templateUpdate.error?.message ?? '', /generated rundown cannot be set as a template/i)
+
+			const { result } = await mutations.readOne(id)
+			assert.equal(result?.idempotencyKey, idempotencyKey)
+			assert.equal(result?.isTemplate, false)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('preserves edits and template removal for a legacy keyed template', async () => {
+		const id = `test-generated-rundown-legacy-template-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify({ ...rundownDocument(id), isTemplate: true, idempotencyKey })
+		)
+		try {
+			const edited = await mutations.update({
+				...rundownDocument(id),
+				name: 'Legacy template renamed',
+				isTemplate: true,
+				idempotencyKey
+			})
+			assert.equal(edited.error, undefined)
+			assert.equal(edited.result?.name, 'Legacy template renamed')
+
+			const removed = await mutations.update({
+				...rundownDocument(id),
+				isTemplate: false,
+				idempotencyKey
+			})
+			assert.equal(removed.error, undefined)
+			assert.equal(removed.result?.isTemplate, false)
 		} finally {
 			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
 		}
