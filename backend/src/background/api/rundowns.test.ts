@@ -15,6 +15,26 @@ function rundownDocument(id: string): Rundown {
 	}
 }
 
+describe('generated rundown template updates', () => {
+	it('rejects setting a generated rundown as a template', async () => {
+		const id = `test-generated-rundown-template-${Date.now()}`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify({ ...rundownDocument(id), idempotencyKey: 'test-generation-key' })
+		)
+		try {
+			const rejected = await mutations.update({ ...rundownDocument(id), isTemplate: true })
+			assert.equal(rejected.result, undefined)
+			assert.match(rejected.error?.message ?? '', /generated rundown cannot be set as a template/i)
+
+			const { result } = await mutations.readOne(id)
+			assert.equal(result?.isTemplate, false)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+})
+
 describe('rundown mediaFolderPath updates', () => {
 	it('preserves the override when the property is omitted and clears it when supplied empty', async () => {
 		const id = `test-rundown-media-patch-${Date.now()}`

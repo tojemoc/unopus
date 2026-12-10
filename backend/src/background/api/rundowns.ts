@@ -267,6 +267,14 @@ export const mutations = {
 		}
 	},
 	async update(payload: MutationRundownUpdate): Promise<{ result?: Rundown; error?: Error }> {
+		const { result: existingRundown, error: existingReadError } = await this.readOne(payload.id)
+		if (existingReadError || !existingRundown) {
+			return { error: existingReadError ?? new Error(`Rundown with id ${payload.id} not found`) }
+		}
+		if (payload.isTemplate && !existingRundown.isTemplate && existingRundown.idempotencyKey) {
+			return { error: new Error('A generated rundown cannot be set as a template') }
+		}
+
 		let normalizedMediaFolderPath: string | undefined
 		try {
 			normalizedMediaFolderPath = normalizeRundownMediaFolderPath(payload.mediaFolderPath)
