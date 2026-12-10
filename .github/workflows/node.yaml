@@ -11,7 +11,8 @@ on:
 jobs:
   lint:
     name: Typecheck and Lint
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +43,8 @@ jobs:
 
   build:
     name: Build
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     # Full TS emit + Vite production build only on main (not every PR push)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
