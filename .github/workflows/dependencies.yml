@@ -23,11 +23,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-      - name: Prepare Environment
+      - name: Configure Yarn
         run: |
-          npm install --global corepack@0.36.0
-          corepack enable
-          yarn install
+          mkdir -p .github/bin
+          YARN_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          printf '%s\n' '#!/bin/sh' "exec node \"\$GITHUB_WORKSPACE/.yarn/releases/yarn-${YARN_VERSION}.cjs\" \"\$@\"" > .github/bin/yarn
+          chmod +x .github/bin/yarn
+          echo "$GITHUB_WORKSPACE/.github/bin" >> "$GITHUB_PATH"
+      - name: Prepare Environment
+        run: yarn install
         env:
           CI: true
       - name: Validate production dependencies
@@ -67,11 +71,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-      - name: Prepare Environment
+      - name: Configure Yarn
         run: |
-          npm install --global corepack@0.36.0
-          corepack enable
-          yarn install
+          mkdir -p .github/bin
+          YARN_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          printf '%s\n' '#!/bin/sh' "exec node \"\$GITHUB_WORKSPACE/.yarn/releases/yarn-${YARN_VERSION}.cjs\" \"\$@\"" > .github/bin/yarn
+          chmod +x .github/bin/yarn
+          echo "$GITHUB_WORKSPACE/.github/bin" >> "$GITHUB_PATH"
+      - name: Prepare Environment
+        run: yarn install
         env:
           CI: true
       - name: Validate production dependencies
