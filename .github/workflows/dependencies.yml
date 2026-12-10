@@ -13,7 +13,8 @@ permissions:
 jobs:
   validate-prod-dependencies-packages:
     name: Validate Package production dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
 
     steps:
@@ -55,7 +56,8 @@ jobs:
 
   validate-all-dependencies-packages:
     name: Validate all Package dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
 
     steps:
