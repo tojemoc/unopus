@@ -274,6 +274,14 @@ export const mutations = {
 		if (payload.isTemplate && !existingRundown.isTemplate && existingRundown.idempotencyKey) {
 			return { error: new Error('A generated rundown cannot be set as a template') }
 		}
+		const hasIdempotencyKey = Object.prototype.hasOwnProperty.call(payload, 'idempotencyKey')
+		if (
+			existingRundown.idempotencyKey &&
+			hasIdempotencyKey &&
+			payload.idempotencyKey !== existingRundown.idempotencyKey
+		) {
+			return { error: new Error('A generated rundown idempotency key cannot be changed') }
+		}
 
 		let normalizedMediaFolderPath: string | undefined
 		try {
@@ -291,19 +299,31 @@ export const mutations = {
 		}
 
 		try {
+			const idempotencyKeyGuard = hasIdempotencyKey
+				? `AND (
+					json_extract(rundowns.document, '$.idempotencyKey') IS NULL
+					OR json_extract(rundowns.document, '$.idempotencyKey') = ?
+				)`
+				: ''
 			const stmt = db.prepare(`
 				UPDATE rundowns
 				SET playlistId = ?, document = (SELECT json_patch(rundowns.document, json(?)) FROM rundowns WHERE id = ?)
-				WHERE id = ?;
+				WHERE id = ?
+				${idempotencyKeyGuard};
 			`)
 
-			const result = stmt.run(
-				payload.playlistId || null,
-				JSON.stringify(update),
-				payload.id,
-				payload.id
-			)
+			const params = [payload.playlistId || null, JSON.stringify(update), payload.id, payload.id]
+			if (hasIdempotencyKey) params.push(payload.idempotencyKey ?? null)
+			const result = stmt.run(...params)
 			if (result.changes === 0) {
+				const { result: currentRundown } = await this.readOne(payload.id)
+				if (
+					currentRundown?.idempotencyKey &&
+					hasIdempotencyKey &&
+					payload.idempotencyKey !== currentRundown.idempotencyKey
+				) {
+					return { error: new Error('A generated rundown idempotency key cannot be changed') }
+				}
 				throw new Error('No rows were updated')
 			}
 

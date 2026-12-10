@@ -174,7 +174,7 @@ export function RundownPropertiesForm({ rundown }: { rundown: Rundown }) {
 						</>
 					)}
 				/>
-				{liveRundown.idempotencyKey ? (
+				{liveRundown.idempotencyKey && !liveRundown.isTemplate ? (
 					<Form.Group className="mb-3">
 						<Form.Label>Template:</Form.Label>
 						<Form.Text className="d-block text-muted">

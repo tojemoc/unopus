@@ -15,6 +15,101 @@ function rundownDocument(id: string): Rundown {
 	}
 }
 
+describe('generated rundown idempotency key updates', () => {
+	it('rejects changing or clearing an existing generation key', async () => {
+		const id = `test-generated-rundown-key-immutable-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify({ ...rundownDocument(id), idempotencyKey })
+		)
+		try {
+			for (const replacement of [`${id}-other`, '', undefined, null]) {
+				const rejected = await mutations.update({
+					...rundownDocument(id),
+					idempotencyKey: replacement
+				} as Rundown)
+				assert.equal(rejected.result, undefined)
+				assert.match(rejected.error?.message ?? '', /idempotency key cannot be changed/i)
+			}
+
+			const { result } = await mutations.readOne(id)
+			assert.equal(result?.idempotencyKey, idempotencyKey)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('allows normal edits with the key omitted or unchanged', async () => {
+		const id = `test-generated-rundown-key-normal-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify({ ...rundownDocument(id), idempotencyKey })
+		)
+		try {
+			const omitted = await mutations.update({ ...rundownDocument(id), name: 'Renamed once' })
+			assert.equal(omitted.error, undefined)
+			assert.equal(omitted.result?.name, 'Renamed once')
+			assert.equal(omitted.result?.idempotencyKey, idempotencyKey)
+
+			const unchanged = await mutations.update({
+				...rundownDocument(id),
+				name: 'Renamed twice',
+				idempotencyKey
+			})
+			assert.equal(unchanged.error, undefined)
+			assert.equal(unchanged.result?.name, 'Renamed twice')
+			assert.equal(unchanged.result?.idempotencyKey, idempotencyKey)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('allows only one initial generation key assignment when updates overlap', async () => {
+		const id = `test-generated-rundown-key-race-${Date.now()}`
+		const firstKey = `${id}-first`
+		const secondKey = `${id}-second`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify(rundownDocument(id))
+		)
+		try {
+			const results = await Promise.all([
+				mutations.update({ ...rundownDocument(id), idempotencyKey: firstKey }),
+				mutations.update({ ...rundownDocument(id), idempotencyKey: secondKey })
+			])
+			const succeeded = results.filter((result) => !result.error)
+			const rejected = results.filter((result) => result.error)
+			assert.equal(succeeded.length, 1)
+			assert.equal(rejected.length, 1)
+			assert.match(rejected[0].error?.message ?? '', /idempotency key cannot be changed/i)
+
+			const expectedKey = succeeded[0].result?.idempotencyKey
+			const { result } = await mutations.readOne(id)
+			assert.equal(result?.idempotencyKey, expectedKey)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+
+	it('allows stamping a missing generation key', async () => {
+		const id = `test-generated-rundown-key-stamp-${Date.now()}`
+		const idempotencyKey = `${id}-key`
+		db.prepare(`INSERT INTO rundowns (id, playlistId, document) VALUES (?, NULL, json(?))`).run(
+			id,
+			JSON.stringify(rundownDocument(id))
+		)
+		try {
+			const stamped = await mutations.update({ ...rundownDocument(id), idempotencyKey })
+			assert.equal(stamped.error, undefined)
+			assert.equal(stamped.result?.idempotencyKey, idempotencyKey)
+		} finally {
+			db.prepare(`DELETE FROM rundowns WHERE id = ?`).run(id)
+		}
+	})
+})
+
 describe('generated rundown template updates', () => {
 	it('rejects setting a generated rundown as a template', async () => {
 		const id = `test-generated-rundown-template-${Date.now()}`
