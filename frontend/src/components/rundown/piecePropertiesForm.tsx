@@ -214,12 +214,24 @@ function PayloadField({
 	piece: Piece
 	durationFromMediaRef: React.MutableRefObject<'none' | 'set' | 'clear'>
 }) {
+	const siteVolumeDefault = useAppSelector(
+		(state) => state.settings.settings?.pieceVolumeDefaults?.[piece.pieceType]
+	)
+	const volumeFallback =
+		siteVolumeDefault ?? (typeof fieldInfo.default === 'number' ? fieldInfo.default : 1)
 	return (
 		<form.Field
 			key={`payload.${fieldInfo.id}`}
 			name={`payload.${fieldInfo.id}`}
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			children={(field: any) => (
+			children={(field: any) => {
+				// Untouched with nothing stored: the form value is only the manifest seed, so show
+				// the effective (site) default. Submission still uses the seeded value.
+				const shownVolume =
+					piece.payload?.volume === undefined && !field.state.meta.isDirty
+						? volumeFallback
+						: field.state.value
+				return (
 				<>
 					<Form.Group className="mb-3">
 						<Form.Label htmlFor={field.name}>{fieldInfo.label}:</Form.Label>
@@ -320,11 +332,9 @@ function PayloadField({
 										max={1}
 										step={0.05}
 										value={
-											typeof field.state.value === 'number' && Number.isFinite(field.state.value)
-												? Math.min(1, Math.max(0, field.state.value))
-												: typeof fieldInfo.default === 'number'
-													? fieldInfo.default
-													: 0.5
+											typeof shownVolume === 'number' && Number.isFinite(shownVolume)
+												? Math.min(1, Math.max(0, shownVolume))
+												: volumeFallback
 										}
 										onBlur={field.handleBlur}
 										onChange={(e) => field.handleChange(Number(e.target.value))}
@@ -341,11 +351,9 @@ function PayloadField({
 										step={0.05}
 										style={{ maxWidth: '6rem' }}
 										value={
-											field.state.value === undefined ||
-											field.state.value === null ||
-											field.state.value === ''
+											shownVolume === undefined || shownVolume === null || shownVolume === ''
 												? ''
-												: Number(field.state.value)
+												: Number(shownVolume)
 										}
 										onBlur={field.handleBlur}
 										onChange={(e) => {
@@ -467,7 +475,8 @@ function PayloadField({
 					</Form.Group>
 					<FieldInfo field={field} />
 				</>
-			)}
+				)
+			}}
 		/>
 	)
 }
@@ -569,6 +578,8 @@ export function PiecePropertiesForm({ piece }: { piece: Piece }) {
 	/** SRC piece: `source` is the primary editorial field — show it before timing/other. */
 	const sourceAtTop = piece.pieceType === 'source'
 
+	// Persisted form defaults stay manifest-only; the site volume override is display-only
+	// (see PayloadField), so editing another field never writes a volume the user didn't pick.
 	const payloadFieldDefaults: Record<string, string | number | boolean> = {}
 	for (const field of manifest?.payload ?? []) {
 		if (field.default !== undefined) {

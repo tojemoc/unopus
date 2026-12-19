@@ -9,8 +9,12 @@ import {
 	TypeManifestEntity
 } from '../interfaces'
 import { db } from '../db'
+import { dropPieceVolumeDefaults } from '../pieceVolumeDefaultsStore'
 import { v4 as uuid } from 'uuid'
 import { Server, Socket } from 'socket.io'
+import type { AuthenticatedSocket } from '../auth/socketAuth'
+import { forbidRundownMutation } from '../auth/roles'
+import { liveSocketRole } from '../auth/authStore'
 
 export function resolveManifestId(
 	requestedId: string,
@@ -21,6 +25,29 @@ export function resolveManifestId(
 
 	const normalized = requestedId.toLowerCase()
 	return manifests.find((m) => m.id.toLowerCase() === normalized)?.id
+}
+
+/** Run `fn` atomically (synchronous body, so no other statement can interleave). */
+export function inTransaction(fn: () => void): void {
+	db.exec('BEGIN')
+	try {
+		fn()
+		db.exec('COMMIT')
+	} catch (e) {
+		db.exec('ROLLBACK')
+		throw e
+	}
+}
+
+/** Synchronous insert (no transaction of its own) so callers can seed inside one `inTransaction`. */
+export function insertTypeManifest(payload: MutationTypeManifestCreate): string {
+	const id = payload.id || uuid()
+	const document: Partial<MutationTypeManifestCreate> = { ...payload, id }
+	const result = db
+		.prepare(`INSERT INTO typeManifests (id, document, entityType) VALUES (?, json(?), ?);`)
+		.run(id, JSON.stringify(document), payload.entityType)
+	if (result.changes === 0) throw new Error('No rows were inserted')
+	return id
 }
 
 function mapRow(document: DBTypeManifest): TypeManifest {
@@ -35,17 +62,8 @@ export const mutations = {
 	async create(
 		payload: MutationTypeManifestCreate
 	): Promise<{ result?: TypeManifest; error?: Error }> {
-		const id = payload.id || uuid()
-		const document: Partial<MutationTypeManifestCreate> = { ...payload, id }
-
 		try {
-			const stmt = db.prepare(`
-				INSERT INTO typeManifests (id, document, entityType)
-				VALUES (?, json(?), ?);
-			`)
-
-			const result = stmt.run(id, JSON.stringify(document), payload.entityType)
-			if (result.changes === 0) throw new Error('No rows were inserted')
+			const id = insertTypeManifest(payload)
 
 			return this.readOne(id, payload.entityType)
 		} catch (e) {
@@ -156,14 +174,23 @@ export const mutations = {
 			WHERE id = ? AND entityType = ?;
 		`)
 
-			const result = stmt.run(
-				JSON.stringify(document),
-				nextId,
-				nextEntityType,
-				payload.id,
-				currentEntityType
-			)
-			if (result.changes === 0) throw new Error('No rows were updated')
+			inTransaction(() => {
+				const result = stmt.run(
+					JSON.stringify(document),
+					nextId,
+					nextEntityType,
+					payload.id,
+					currentEntityType
+				)
+				if (result.changes === 0) throw new Error('No rows were updated')
+				// Renamed, or no longer a Piece: the old id's override must not outlive the Piece type.
+				if (
+					currentEntityType === TypeManifestEntity.Piece &&
+					(nextId !== payload.id || nextEntityType !== TypeManifestEntity.Piece)
+				) {
+					dropPieceVolumeDefaults([payload.id])
+				}
+			})
 
 			return this.readOne(nextId, nextEntityType)
 		} catch (e) {
@@ -172,14 +199,22 @@ export const mutations = {
 		}
 	},
 
-	async delete(payload: MutationTypeManifestDelete): Promise<{ error?: Error }> {
+	async delete(
+		payload: MutationTypeManifestDelete,
+		options?: { keepVolumeDefaults?: boolean }
+	): Promise<{ error?: Error }> {
 		try {
 			const stmt = db.prepare(`
 				DELETE FROM typeManifests
 				WHERE id = ? AND entityType = ?;
 			`)
 
-			stmt.run(payload.id, payload.entityType)
+			inTransaction(() => {
+				stmt.run(payload.id, payload.entityType)
+				if (payload.entityType === TypeManifestEntity.Piece && !options?.keepVolumeDefaults) {
+					dropPieceVolumeDefaults([payload.id])
+				}
+			})
 			return {}
 		} catch (e) {
 			console.error(e)
@@ -194,7 +229,10 @@ export const mutations = {
 				WHERE entityType = ?;
 			`)
 
-			stmt.run(entityType)
+			inTransaction(() => {
+				stmt.run(entityType)
+				if (entityType === TypeManifestEntity.Piece) dropPieceVolumeDefaults('all')
+			})
 			return {}
 		} catch (e) {
 			console.error(e)
@@ -205,6 +243,16 @@ export const mutations = {
 
 export function registerTypeManifestsHandlers(socket: Socket, _io: Server) {
 	socket.on('typeManifests', async (action, payload, callback) => {
+		// Viewers are read-only; every non-read action (incl. deleteByEntityType) mutates manifests.
+		if (action !== IpcOperationType.Read) {
+			const denied = forbidRundownMutation(
+				liveSocketRole((socket as AuthenticatedSocket).data.user)
+			)
+			if (denied) {
+				callback(denied)
+				return
+			}
+		}
 		switch (action) {
 			case IpcOperationType.Create:
 				{
